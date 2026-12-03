@@ -223,6 +223,9 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
 
   /// Aviso inicial antes de la primera pregunta; solo se sale con "Empecemos".
   var _intro = true;
+
+  /// Aviso al volver con el asistente a medias; se sale con "Continuar".
+  var _reanudar = false;
   var _guardando = false;
   String? _error;
 
@@ -240,6 +243,8 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
     final p = widget.progreso;
     if (p == null) return;
     _intro = p['intro'] as bool? ?? true;
+    // Si no pasó de la introducción, ella ya hace de aviso.
+    _reanudar = !_intro;
     _valores.addAll((p['valores'] as Map? ?? const {}).cast<String, String>());
     for (final e in (p['textos'] as Map? ?? const {}).entries) {
       _texto(e.key as String).text = '${e.value}';
@@ -441,7 +446,8 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
         'llenarClinicos',
         '¿Deseas llenar tus datos clínicos?',
         'Son opcionales: presión arterial, diabetes, tabaquismo y antecedentes. '
-            'Si no los llenas, Equilibra los completa por ti.',
+            'Si no los llenas, Equilibra asume datos de normalidad, que puedes '
+            'revisar y modificar en cualquier momento.',
       ),
       if (si('llenarClinicos')) ...[
         sn('nd10100', '¿Tienes la presión arterial elevada?'),
@@ -559,7 +565,9 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
         _Tipo.siNo,
         ayuda:
             'Son opcionales: glucosa, colesterol, triglicéridos y otros exámenes de sangre. '
-            'Si no los llenas, Equilibra los completa por ti. Se guardan solo si llenas los 9 exámenes.',
+            'Si no los llenas, Equilibra asume datos de normalidad, que puedes '
+            'revisar y modificar en cualquier momento. Se guardan solo si llenas '
+            'los 9 exámenes.',
       ),
       if (si('llenarLaboratorio')) ...[
         lab('ndGlucosa', '¿Cuál es tu glucosa en ayunas?', 20, 600),
@@ -579,8 +587,10 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
         '¿Quieres profundizar tu gasto calórico?',
         _Tipo.siNo,
         ayuda:
-            'Es opcional. Si no lo haces, Equilibra genera uno por ti, '
-            'y puedes editarlo en Equilibra cuando quieras.',
+            'Ya dispones de una primera evaluación. Si deseas hacerla más '
+            'precisa, registra con más detalle tu consumo energético de un día. '
+            'Es opcional. Si deseas profundizar, puedes hacerlo en cualquier '
+            'momento desde la aplicación.',
       ),
       if (si('llenarGasto')) ...[
         const _Paso(
@@ -769,7 +779,13 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
     _error = null;
   });
 
-  Widget _introduccion() {
+  /// Pantalla de aviso con logo, título, texto opcional y un solo botón.
+  Widget _aviso({
+    required String titulo,
+    String? texto,
+    required String boton,
+    required VoidCallback onPressed,
+  }) {
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -791,26 +807,20 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
                     ),
                     const SizedBox(height: EqSpace.lg),
                     Text(
-                      'Tu primera evaluación nutricional',
+                      titulo,
                       textAlign: TextAlign.center,
                       style: EqText.h3,
                     ),
-                    const SizedBox(height: EqSpace.md),
-                    Text(
-                      'Equilibra requiere una primera evaluación nutricional '
-                      'para funcionar. Para ello es obligatorio que ingreses '
-                      'tus datos generales básicos.',
-                      textAlign: TextAlign.center,
-                      style: EqText.body,
-                    ),
+                    if (texto != null) ...[
+                      const SizedBox(height: EqSpace.md),
+                      Text(
+                        texto,
+                        textAlign: TextAlign.center,
+                        style: EqText.body,
+                      ),
+                    ],
                     const SizedBox(height: EqSpace.xl),
-                    FilledButton(
-                      onPressed: () {
-                        setState(() => _intro = false);
-                        _guardarProgreso();
-                      },
-                      child: const Text('Empecemos'),
-                    ),
+                    FilledButton(onPressed: onPressed, child: Text(boton)),
                   ],
                 ),
               ),
@@ -823,11 +833,31 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_intro) return _introduccion();
+    if (_intro) {
+      return _aviso(
+        titulo: 'Tu primera evaluación nutricional',
+        texto:
+            'Equilibra requiere una primera evaluación nutricional '
+            'para funcionar. Para ello es obligatorio que ingreses '
+            'tus datos generales básicos.',
+        boton: 'Empecemos',
+        onPressed: () {
+          setState(() => _intro = false);
+          _guardarProgreso();
+        },
+      );
+    }
+    if (_reanudar) {
+      return _aviso(
+        titulo: 'Termina de llenar tus datos básicos para poder usar Equilibra',
+        boton: 'Continuar',
+        onPressed: () => setState(() => _reanudar = false),
+      );
+    }
     final pasos = _pasos;
     final paso = pasos[_i];
-    final delBloque = pasos.where((p) => p.bloque == paso.bloque).toList();
-    final posicion = delBloque.indexWhere((p) => p.clave == paso.clave) + 1;
+    // Un solo avance para todo el asistente; el total crece o baja según las respuestas.
+    final posicion = _i + 1;
     final esUltimo = _i == pasos.length - 1;
 
     return PopScope(
@@ -864,7 +894,7 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
                               ),
                             ),
                             Text(
-                              '$posicion de ${delBloque.length}',
+                              'Paso $posicion de ${pasos.length}',
                               style: EqText.caption,
                             ),
                           ],
@@ -873,7 +903,7 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(EqRadius.sm),
                           child: LinearProgressIndicator(
-                            value: posicion / delBloque.length,
+                            value: posicion / pasos.length,
                             minHeight: 6,
                           ),
                         ),

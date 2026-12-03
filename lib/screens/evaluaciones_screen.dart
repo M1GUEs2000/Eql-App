@@ -308,25 +308,13 @@ class _EvaluacionesScreenState extends State<EvaluacionesScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => verObjetivos(context, fecha: _fecha),
-                    icon: const Icon(Icons.person_outline),
-                    label: const Text('Objetivos del usuario'),
-                  ),
-                ),
-                const SizedBox(width: EqSpace.sm),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        verObjetivos(context, fecha: _fecha, nutricionista: true),
-                    icon: const Icon(Icons.medical_services_outlined),
-                    label: const Text('Del nutricionista'),
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => verObjetivos(context, fecha: _fecha),
+                icon: const Icon(Icons.person_outline),
+                label: const Text('Objetivos del usuario'),
+              ),
             ),
           ],
         ],

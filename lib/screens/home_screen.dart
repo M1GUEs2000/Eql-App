@@ -25,7 +25,10 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const EqTopBar(),
+      // Igual que las demás pestañas: la barra flota sobre el contenido. El
+      // ListView ya deja arriba el alto de la barra (padding del Scaffold).
+      extendBodyBehindAppBar: true,
+      appBar: const EqTopBar(flotante: true),
       body: ListView(children: [_Bienvenida(onIrAPestana: onIrAPestana)]),
     );
   }
@@ -235,9 +238,10 @@ class _BienvenidaState extends State<_Bienvenida> {
           ],
           OpcionCard(
             icono: Icons.edit_calendar_outlined,
-            titulo: 'Crear nueva dieta',
-            descripcion:
-                'Empieza una nueva planificación nutricional desde cero',
+            titulo: tieneDietas ? 'Crear nueva dieta' : 'Crea tu primera dieta',
+            descripcion: tieneDietas
+                ? 'Empieza una nueva planificación nutricional desde cero'
+                : 'Con una nueva planificación nutricional o desde cero',
             onTap: () => crearDieta(context, widget.onIrAPestana),
           ),
           const SizedBox(height: 12),
@@ -253,9 +257,10 @@ class _BienvenidaState extends State<_Bienvenida> {
           ] else if (tieneGasto == false) ...[
             OpcionCard(
               icono: Icons.local_fire_department_outlined,
-              titulo: 'Crear gasto calórico',
+              titulo: 'Crea tu primer gasto calórico',
               descripcion:
-                  'Calcula tus calorías según tus actividades de la semana',
+                  'Sirve para que Equilibra sea más preciso en tus '
+                  'optimizaciones',
               onTap: () => crearGasto(context, _planes),
             ),
             const SizedBox(height: 12),

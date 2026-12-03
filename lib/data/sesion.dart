@@ -1,10 +1,16 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
+import 'google.dart';
 
 /// Perfil del usuario dueño del token (datos.perfil de auth/login).
 class Perfil {
-  const Perfil({required this.usuario, required this.nombre, required this.rol, required this.esNutricionista});
+  const Perfil({
+    required this.usuario,
+    required this.nombre,
+    required this.rol,
+    required this.esNutricionista,
+  });
 
   factory Perfil.desdeJson(Map<String, dynamic> j) => Perfil(
     usuario: j['usuario'] as String? ?? '',
@@ -27,7 +33,9 @@ abstract final class Sesion {
 
   static Perfil? perfil;
 
-  static String get nombre => perfil?.nombre.isNotEmpty ?? false ? perfil!.nombre : perfil?.usuario ?? '';
+  static String get nombre => perfil?.nombre.isNotEmpty ?? false
+      ? perfil!.nombre
+      : perfil?.usuario ?? '';
 
   /// Recupera el token guardado y comprueba que siga vigente. false si hay que iniciar sesión.
   static Future<bool> restaurar() async {
@@ -38,7 +46,9 @@ abstract final class Sesion {
     }
     if (Api.token == null) return false;
     try {
-      perfil = Perfil.desdeJson(await Api.get('auth/sesion') as Map<String, dynamic>);
+      perfil = Perfil.desdeJson(
+        await Api.get('auth/sesion') as Map<String, dynamic>,
+      );
       return true;
     } on ApiError catch (e) {
       // Sin conexión no se borra el token: se reintentará al abrir de nuevo.
@@ -48,15 +58,33 @@ abstract final class Sesion {
   }
 
   static Future<void> iniciar(String usuario, String clave) async {
-    final datos = await Api.post('auth/login', {'usuario': usuario, if (clave.isNotEmpty) 'clave': clave});
+    final datos = await Api.post('auth/login', {
+      'usuario': usuario,
+      if (clave.isNotEmpty) 'clave': clave,
+    });
     await _guardar(datos as Map<String, dynamic>);
   }
 
   static Future<void> registrar(Map<String, Object?> formulario) async {
-    await _guardar(await Api.post('auth/registro', formulario) as Map<String, dynamic>);
+    await _guardar(
+      await Api.post('auth/registro', formulario) as Map<String, dynamic>,
+    );
+  }
+
+  /// Ingresa o registra con una cuenta de Google. Sin [registro], la API responde
+  /// USUARIO_NO_REGISTRADO si ese correo todavía no tiene cuenta.
+  static Future<void> conGoogle(
+    String idToken, [
+    Map<String, Object?> registro = const {},
+  ]) async {
+    await _guardar(
+      await Api.post('auth/google', {'idToken': idToken, ...registro})
+          as Map<String, dynamic>,
+    );
   }
 
   static Future<void> cerrar() async {
+    await Google.salir();
     try {
       await Api.post('auth/logout');
     } on ApiError {

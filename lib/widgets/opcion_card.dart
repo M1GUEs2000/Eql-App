@@ -110,3 +110,55 @@ class OpcionCard extends StatelessWidget {
     );
   }
 }
+
+typedef OpcionHoja = ({IconData icono, String titulo, String descripcion});
+
+/// Hoja inferior con una [OpcionCard] por opción (el "+" de Mis dietas y de
+/// Gasto calórico). Devuelve el índice elegido, o null si se cerró.
+Future<int?> elegirOpcion(
+  BuildContext context,
+  String titulo,
+  List<OpcionHoja> opciones,
+) {
+  return showModalBottomSheet<int>(
+    context: context,
+    useSafeArea: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          EqSpace.md,
+          EqSpace.sm,
+          EqSpace.md,
+          EqSpace.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: EqColors.borderLight,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: EqSpace.md),
+            Text(titulo, style: EqText.h3),
+            for (final (i, o) in opciones.indexed) ...[
+              const SizedBox(height: 12),
+              OpcionCard(
+                icono: o.icono,
+                titulo: o.titulo,
+                descripcion: o.descripcion,
+                onTap: () => Navigator.pop(context, i),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}

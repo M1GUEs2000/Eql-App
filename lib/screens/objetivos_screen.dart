@@ -8,41 +8,24 @@ import '../widgets/eq_basicos.dart';
 import '../widgets/hoja_inferior.dart';
 
 /// Abre los objetivos completos de la evaluación [fecha] en una hoja que sube
-/// desde abajo, como el análisis nutricional. [nutricionista] elige la página
-/// inicial; luego se pasa de una a otra deslizando o con las pestañas.
-Future<void> verObjetivos(
-  BuildContext context, {
-  required String? fecha,
-  bool nutricionista = false,
-}) {
-  return abrirHoja<void>(
-    context,
-    ObjetivosScreen(fecha: fecha, nutricionista: nutricionista),
-  );
+/// desde abajo, como el análisis nutricional.
+Future<void> verObjetivos(BuildContext context, {required String? fecha}) {
+  return abrirHoja<void>(context, ObjetivosScreen(fecha: fecha));
 }
 
 /// GET objetivos: el objetivo del usuario (`objetivoSistema`, calculado por
-/// Equilibra) y el del nutricionista (`objetivoNutricionista`), cada uno con
-/// todos sus nutrientes, en dos páginas deslizables.
+/// Equilibra) con todos sus nutrientes; si el nutricionista fijó los suyos
+/// (`objetivoNutricionista`), cada valor lleva el de él entre paréntesis.
 class ObjetivosScreen extends StatefulWidget {
-  const ObjetivosScreen({
-    super.key,
-    required this.fecha,
-    this.nutricionista = false,
-  });
+  const ObjetivosScreen({super.key, required this.fecha});
 
   final String? fecha;
-  final bool nutricionista;
 
   @override
   State<ObjetivosScreen> createState() => _ObjetivosScreenState();
 }
 
 class _ObjetivosScreenState extends State<ObjetivosScreen> {
-  late final _paginas = PageController(
-    initialPage: widget.nutricionista ? 1 : 0,
-  );
-  late var _pagina = widget.nutricionista ? 1 : 0;
   Json? _usuario;
   Json? _nutricionista;
   String? _fecha;
@@ -53,12 +36,6 @@ class _ObjetivosScreenState extends State<ObjetivosScreen> {
   void initState() {
     super.initState();
     _cargar();
-  }
-
-  @override
-  void dispose() {
-    _paginas.dispose();
-    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -81,12 +58,6 @@ class _ObjetivosScreenState extends State<ObjetivosScreen> {
     }
   }
 
-  void _ir(int pagina) => _paginas.animateToPage(
-    pagina,
-    duration: const Duration(milliseconds: 280),
-    curve: Curves.easeOutCubic,
-  );
-
   @override
   Widget build(BuildContext context) {
     final fecha = _fecha;
@@ -100,47 +71,38 @@ class _ObjetivosScreenState extends State<ObjetivosScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    EqSpace.md,
-                    EqSpace.md,
-                    EqSpace.md,
-                    EqSpace.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      EqChip(
-                        texto: 'Del usuario',
-                        activo: _pagina == 0,
-                        onTap: () => _ir(0),
+                // Leyenda de los valores entre paréntesis: solo si el
+                // nutricionista fijó objetivos para esta evaluación.
+                if (_nutricionista != null && _nutricionista!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      EqSpace.md,
+                      EqSpace.md,
+                      EqSpace.md,
+                      EqSpace.sm,
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        style: EqText.label.copyWith(fontWeight: FontWeight.w700),
+                        children: [
+                          const TextSpan(text: 'Equilibra'),
+                          TextSpan(
+                            text: ' (del nutricionista)',
+                            style: EqText.bodySm.copyWith(
+                              color: EqColors.textMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: EqSpace.sm),
-                      EqChip(
-                        texto: 'Del nutricionista',
-                        activo: _pagina == 1,
-                        onTap: () => _ir(1),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
                 Expanded(
-                  child: PageView(
-                    controller: _paginas,
-                    onPageChanged: (p) => setState(() => _pagina = p),
-                    children: [
-                      _PaginaObjetivo(
-                        _usuario,
-                        otro: _nutricionista,
-                        origen: 'Calculado por Equilibra con tu evaluación',
-                        vacio: 'Todavía no hay objetivos calculados para esta evaluación.',
-                      ),
-                      _PaginaObjetivo(
-                        _nutricionista,
-                        otro: _usuario,
-                        origen: 'Fijado por tu nutricionista',
-                        vacio: 'Tu nutricionista aún no ha fijado objetivos para esta evaluación.',
-                      ),
-                    ],
+                  child: _PaginaObjetivo(
+                    _usuario,
+                    otro: _nutricionista,
+                    origen: 'Calculado por Equilibra con tu evaluación',
+                    vacio: 'Todavía no hay objetivos calculados para esta evaluación.',
                   ),
                 ),
               ],

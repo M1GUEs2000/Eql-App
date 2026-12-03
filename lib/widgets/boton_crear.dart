@@ -2,23 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/eq_tokens.dart';
 
-/// Opción del menú de tres rayas.
-class AccionMenu {
-  const AccionMenu({
-    required this.icono,
-    required this.etiqueta,
-    required this.onTap,
-    this.color,
-    this.habilitada = true,
-  });
-
-  final IconData icono;
-  final String etiqueta;
-  final VoidCallback onTap;
-  final Color? color;
-  final bool habilitada;
-}
-
 /// Acción del riel de selección que cuelga bajo el "+".
 class AccionFlotante {
   const AccionFlotante({
@@ -40,7 +23,6 @@ class AccionFlotante {
 
 /// Deja flotando arriba a la derecha de [child] el botón opcional [encima]
 /// (ej. Optimizar) y el riel de selección; se quedan fijos durante el scroll.
-/// El menú de tres rayas de la pestaña va en la navbar ([BotonMenu]).
 class ConBotonCrear extends StatelessWidget {
   const ConBotonCrear({
     super.key,
@@ -85,142 +67,6 @@ class ConBotonCrear extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Círculo verde de tres rayas que despliega las [acciones] de la pestaña
-/// (crear, eliminar…).
-class BotonMenu extends StatefulWidget {
-  const BotonMenu({
-    super.key,
-    required this.acciones,
-    this.tamano = 34,
-    this.icono = Icons.menu,
-    this.tooltip = 'Más opciones',
-  });
-
-  final List<AccionMenu> acciones;
-  final double tamano;
-
-  /// Icono en reposo; abierto muestra una X.
-  final IconData icono;
-  final String tooltip;
-
-  @override
-  State<BotonMenu> createState() => _BotonMenuState();
-}
-
-class _BotonMenuState extends State<BotonMenu> {
-  var _abierto = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(shape: BoxShape.circle),
-      child: Material(
-        color: EqColors.surface,
-        shape: CircleBorder(side: BorderSide(color: EqColors.primary, width: 1.5)),
-        clipBehavior: Clip.antiAlias,
-        child: PopupMenuButton<int>(
-          tooltip: widget.tooltip,
-          style: IconButton.styleFrom(
-            fixedSize: Size.square(widget.tamano),
-            minimumSize: Size.square(widget.tamano),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.zero,
-            shape: const CircleBorder(),
-          ),
-          // Debajo del botón, alineado a su borde derecho
-          offset: Offset(0, widget.tamano + 8),
-          color: EqColors.surface,
-          surfaceTintColor: Colors.transparent,
-          shadowColor: EqColors.primaryDark.withValues(alpha: 0.28),
-          elevation: 12,
-          constraints: const BoxConstraints(minWidth: 232),
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(EqRadius.lg),
-            side: BorderSide(color: EqColors.borderLight),
-          ),
-          popUpAnimationStyle: const AnimationStyle(
-            duration: Duration(milliseconds: 220),
-            reverseDuration: Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
-          ),
-          onOpened: () => setState(() => _abierto = true),
-          onCanceled: () => setState(() => _abierto = false),
-          onSelected: (i) {
-            setState(() => _abierto = false);
-            widget.acciones[i].onTap();
-          },
-          icon: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            transitionBuilder: (hijo, anim) => RotationTransition(
-              turns: Tween(begin: 0.85, end: 1.0).animate(anim),
-              child: FadeTransition(opacity: anim, child: hijo),
-            ),
-            child: Icon(
-              _abierto ? Icons.close : widget.icono,
-              key: ValueKey(_abierto),
-              color: EqColors.primary,
-              size: 20,
-            ),
-          ),
-          itemBuilder: (_) => [
-            for (final (i, a) in widget.acciones.indexed) ...[
-              if (i > 0) const PopupMenuDivider(height: 1),
-              PopupMenuItem<int>(
-                value: i,
-                enabled: a.habilitada,
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: EqSpace.md),
-                child: _Opcion(a),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Opcion extends StatelessWidget {
-  const _Opcion(this.accion);
-
-  final AccionMenu accion;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = accion.color ?? EqColors.acento;
-    final fondo = accion.color == null
-        ? EqColors.acentoFondo
-        : accion.color!.withValues(alpha: 0.12);
-    return Opacity(
-      opacity: accion.habilitada ? 1 : 0.4,
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: fondo,
-              borderRadius: BorderRadius.circular(EqRadius.md),
-            ),
-            child: Icon(accion.icono, size: 20, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              accion.etiqueta,
-              style: EqText.label.copyWith(
-                fontWeight: FontWeight.w600,
-                color: EqColors.onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

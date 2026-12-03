@@ -151,6 +151,32 @@ class _GastoCaloricoScreenState extends State<GastoCaloricoScreen> {
     );
   }
 
+  /// Botón +: un plan nuevo o una actividad para el plan abierto. Sin plan
+  /// solo se puede crear uno, así que abre esa hoja directo.
+  Future<void> _elegirCrear() async {
+    final plan = _plan;
+    if (plan == null || plan.sinGasto || plan.bloqueo != null) {
+      _crear(actividad: false);
+      return;
+    }
+    final eleccion = await elegirOpcion(context, '¿Qué quieres crear?', [
+      (
+        icono: Icons.event_note_outlined,
+        titulo: 'Nuevo plan',
+        descripcion: 'Desde un plan predefinido',
+      ),
+      (
+        icono: Icons.directions_run,
+        titulo: 'Nueva actividad',
+        descripcion: plan.fecha == null
+            ? 'Agrégala a este plan'
+            : 'Agrégala al plan del ${fechaVista(plan.fecha!)}',
+      ),
+    ]);
+    if (eleccion == null || !mounted) return;
+    _crear(actividad: eleccion == 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final plan = _plan;
@@ -159,24 +185,11 @@ class _GastoCaloricoScreenState extends State<GastoCaloricoScreen> {
       appBar: EqTopBar(
         flotante: true,
         acciones: [
-          // El "+" pregunta qué agregar y abre la hoja en esa pestaña.
-          BotonMenu(
+          // Igual que en Mis dietas: el "+" pregunta qué crear en una hoja.
+          BotonCircular(
             icono: Icons.add,
-            tooltip: '¿Qué quieres agregar?',
-            acciones: [
-              AccionMenu(
-                icono: Icons.event_note_outlined,
-                etiqueta: 'Plan predefinido',
-                onTap: () => _crear(actividad: false),
-              ),
-              AccionMenu(
-                icono: Icons.directions_run,
-                etiqueta: 'Agregar actividad',
-                // Solo hay actividades sobre un plan ya creado.
-                habilitada: plan != null && !plan.sinGasto,
-                onTap: () => _crear(actividad: true),
-              ),
-            ],
+            tooltip: 'Crear',
+            onPressed: _elegirCrear,
           ),
           BotonCircular(
             icono: Icons.delete_outline,

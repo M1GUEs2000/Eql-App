@@ -58,13 +58,29 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
   void initState() {
     super.initState();
     Cambios.version.addListener(_recargar);
+    Cambios.optimizar.addListener(_abrirYOptimizar);
     _cargar();
   }
 
   @override
   void dispose() {
     Cambios.version.removeListener(_recargar);
+    Cambios.optimizar.removeListener(_abrirYOptimizar);
     super.dispose();
+  }
+
+  /// El aviso de dietas sin optimizar eligió una: se abre y se optimiza.
+  Future<void> _abrirYOptimizar() async {
+    final fecha = Cambios.optimizar.value;
+    if (fecha == null) return;
+    Cambios.optimizar.value = null;
+    await _cargar(fecha);
+    final ingesta = _ingesta;
+    if (!mounted || ingesta?.fecha != fecha) return;
+    if (ingesta!.vacia || ingesta.bloqueo != null || ingesta.totalItems == 0) {
+      return;
+    }
+    await _optimizar();
   }
 
   void _recargar() {
@@ -307,7 +323,41 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
     );
   }
 
-  Future<ComidaIngesta?> _elegirComida(String titulo) {
+  /// Botón +: crear una dieta nueva o agregar un alimento a la que está abierta.
+  Future<void> _elegirCrear({required bool puedeAgregar}) async {
+    if (!puedeAgregar) {
+      await abrirHoja<void>(context, const CrearDietaScreen());
+      return;
+    }
+    final ingesta = _ingesta!;
+    final nombre = ingesta.nombre.trim().isEmpty
+        ? 'la dieta del ${fechaVista(ingesta.fecha)}'
+        : ingesta.nombre.trim();
+    final eleccion = await elegirOpcion(context, '¿Qué quieres crear?', [
+      (
+        icono: Icons.assignment_outlined,
+        titulo: 'Nueva dieta',
+        descripcion: 'Desde un plan ya creado o desde cero',
+      ),
+      (
+        icono: Icons.add_circle_outline,
+        titulo: 'Nuevo alimento',
+        descripcion: 'Agrégalo a $nombre',
+      ),
+    ]);
+    if (eleccion == null || !mounted) return;
+    if (eleccion == 0) {
+      await abrirHoja<void>(context, const CrearDietaScreen());
+      return;
+    }
+    final comida = await _elegirComida(
+      'Agregar a',
+      subtitulo: 'Elige el tiempo de comida',
+    );
+    if (comida != null && mounted) await _agregar(comida);
+  }
+
+  Future<ComidaIngesta?> _elegirComida(String titulo, {String? subtitulo}) {
     final n = _seleccionados.length;
     return showModalBottomSheet<ComidaIngesta>(
       context: context,
@@ -342,9 +392,10 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
                   children: [
                     Text(titulo, style: EqText.h3),
                     Text(
-                      n == 1
-                          ? '1 alimento seleccionado'
-                          : '$n alimentos seleccionados',
+                      subtitulo ??
+                          (n == 1
+                              ? '1 alimento seleccionado'
+                              : '$n alimentos seleccionados'),
                       style: EqText.bodySm,
                     ),
                   ],
@@ -373,7 +424,9 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
                     style: EqText.label.copyWith(fontSize: 16),
                   ),
                   subtitle: Text(
-                    '${c.items.length} alimentos',
+                    c.items.length == 1
+                        ? '1 alimento'
+                        : '${c.items.length} alimentos',
                     style: EqText.bodySm.copyWith(fontSize: 13),
                   ),
                   trailing: Icon(
@@ -722,8 +775,10 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
             BotonOptimizar(onPressed: _optimizar),
           BotonCircular(
             icono: Icons.add,
-            tooltip: 'Crear nueva dieta',
-            onPressed: () => abrirHoja<void>(context, const CrearDietaScreen()),
+            tooltip: 'Crear',
+            onPressed: () => _elegirCrear(
+              puedeAgregar: editable && ingesta.comidas.isNotEmpty,
+            ),
           ),
           BotonCircular(
             icono: Icons.delete_outline,

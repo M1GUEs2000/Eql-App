@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../data/cambios.dart';
 import '../theme/eq_tokens.dart';
+import '../widgets/aviso_dietas.dart';
 import '../widgets/tutorial_barra.dart';
 import 'buscar_alimentos_screen.dart';
 import 'evaluaciones_screen.dart';
@@ -55,11 +57,59 @@ class _ShellScreenState extends State<ShellScreen> {
   void initState() {
     super.initState();
     // Tras el primer frame la barra ya tiene tamaño y se puede ubicar cada pestaña.
-    if (widget.tutorial) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _enTutorial = true);
-      });
+    // Recién registrado no hay dietas: solo se ofrece el tutorial.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.tutorial ? _ofrecerTutorial() : _avisarDietasSinOptimizar(),
+    );
+  }
+
+  /// Si hay dietas por debajo del 95 %, baja la notificación desde arriba.
+  /// Al elegir una, se abre "Mis dietas" y la optimiza.
+  Future<void> _avisarDietasSinOptimizar() async {
+    final List<DietaSinOptimizar> dietas;
+    try {
+      dietas = await buscarDietasSinOptimizar();
+    } catch (_) {
+      // Es un aviso opcional: si falla (sin red, respuesta rara) no se muestra.
+      return;
     }
+    if (dietas.isEmpty || !mounted) return;
+    mostrarAvisoDietas(
+      context,
+      dietas,
+      onOptimizar: (fecha) {
+        if (!mounted) return;
+        _ir(1);
+        Cambios.optimizar.value = fecha;
+      },
+    );
+  }
+
+  /// Al terminar el registro se pregunta antes de mostrar el recorrido.
+  Future<void> _ofrecerTutorial() async {
+    if (!mounted) return;
+    final si = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Bienvenido a Equilibra'),
+        content: const Text(
+          '¿Deseas ver un tutorial de dónde están las opciones de la '
+          'aplicación?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sí'),
+          ),
+        ],
+      ),
+    );
+    if (si == true && mounted) setState(() => _enTutorial = true);
   }
 
   void _ir(int pestana) => setState(() => _pestana = pestana);

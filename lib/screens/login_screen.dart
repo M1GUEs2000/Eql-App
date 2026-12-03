@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/google.dart';
 import '../data/sesion.dart';
 import '../theme/eq_tokens.dart';
+import '../widgets/boton_google.dart';
 import '../widgets/eq_basicos.dart';
 import 'registro_screen.dart';
 import 'ficha_guiada_screen.dart';
@@ -19,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _clave = TextEditingController();
   var _verClave = false;
   var _enviando = false;
+  var _conectandoGoogle = false;
   String? _error;
 
   @override
@@ -51,6 +54,39 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _error = e.detalle);
     } finally {
       if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  /// Ingresa si el correo ya tiene cuenta; si no, completa el registro.
+  Future<void> _conGoogle(CuentaGoogle cuenta) async {
+    setState(() {
+      _conectandoGoogle = true;
+      _error = null;
+    });
+    try {
+      try {
+        await Sesion.conGoogle(cuenta.idToken);
+      } on ApiError catch (e) {
+        if (e.codigo != 'USUARIO_NO_REGISTRADO') rethrow;
+        // Correo nuevo: faltan país, cómo se enteró y las políticas.
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => RegistroScreen(google: cuenta),
+          ),
+        );
+        return;
+      }
+      final pantalla = await pantallaConSesion();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => pantalla),
+        (_) => false,
+      );
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.detalle);
+    } finally {
+      if (mounted) setState(() => _conectandoGoogle = false);
     }
   }
 
@@ -172,7 +208,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: EqSpace.sm),
                   FilledButton(
-                    onPressed: _enviando ? null : _ingresar,
+                    onPressed: _enviando || _conectandoGoogle
+                        ? null
+                        : _ingresar,
                     child: _enviando
                         ? const SizedBox.square(
                             dimension: 20,
@@ -180,6 +218,15 @@ class _LoginScreenState extends State<LoginScreen> {
                           )
                         : const Text('Ingresar'),
                   ),
+                  if (Google.disponible) ...[
+                    const SeparadorO(),
+                    AccesoGoogle(
+                      registro: false,
+                      habilitado: !_enviando,
+                      onCuenta: _conGoogle,
+                      onError: (m) => setState(() => _error = m),
+                    ),
+                  ],
                   const SizedBox(height: EqSpace.md),
                   Wrap(
                     alignment: WrapAlignment.center,

@@ -2,14 +2,20 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/google.dart';
 import '../data/sesion.dart';
 import '../theme/eq_tokens.dart';
+import '../widgets/boton_google.dart';
 import '../widgets/eq_basicos.dart';
+import '../widgets/eq_top_bar.dart';
 import '../widgets/hoja_politica.dart';
 import 'ficha_guiada_screen.dart';
 
 class RegistroScreen extends StatefulWidget {
-  const RegistroScreen({super.key});
+  const RegistroScreen({super.key, this.google});
+
+  /// Cuenta de Google ya elegida (viene del login con un correo sin cuenta).
+  final CuentaGoogle? google;
 
   @override
   State<RegistroScreen> createState() => _RegistroScreenState();
@@ -45,11 +51,53 @@ class _RegistroScreenState extends State<RegistroScreen> {
   var _privacidad = false;
   var _cookies = false;
   var _enviando = false;
+  var _conectandoGoogle = false;
   String? _error;
+  CuentaGoogle? _google;
   late final _verPrivacidad = TapGestureRecognizer()
     ..onTap = () => abrirPolitica(context, Politica.privacidad);
   late final _verCookies = TapGestureRecognizer()
     ..onTap = () => abrirPolitica(context, Politica.cookies);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.google case final cuenta?) _usarGoogle(cuenta);
+  }
+
+  void _usarGoogle(CuentaGoogle cuenta) {
+    _google = cuenta;
+    if (_nombre.text.trim().isEmpty) _nombre.text = cuenta.nombre;
+    _correo.text = cuenta.correo;
+    _confirmar.text = cuenta.correo;
+  }
+
+  /// Si ese correo ya tiene cuenta entra directo; si no, llena el formulario.
+  Future<void> _conGoogle(CuentaGoogle cuenta) async {
+    setState(() {
+      _conectandoGoogle = true;
+      _error = null;
+    });
+    try {
+      try {
+        await Sesion.conGoogle(cuenta.idToken);
+      } on ApiError catch (e) {
+        if (e.codigo != 'USUARIO_NO_REGISTRADO') rethrow;
+        if (mounted) setState(() => _usarGoogle(cuenta));
+        return;
+      }
+      final pantalla = await pantallaConSesion();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => pantalla),
+        (_) => false,
+      );
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.detalle);
+    } finally {
+      if (mounted) setState(() => _conectandoGoogle = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -100,16 +148,24 @@ class _RegistroScreenState extends State<RegistroScreen> {
       _error = null;
     });
     try {
-      await Sesion.registrar({
+      final datos = {
         'nombre': _nombre.text.trim(),
-        'usuario': _correo.text.trim(),
-        'confirmarUsuario': _confirmar.text.trim(),
         'pais': _pais,
         'comoSeEntero': _seEntero,
         if (_seEntero == 'F') 'comoSeEnteroDetalle': _otro.text.trim(),
         'aceptaPoliticaPrivacidad': _privacidad,
         'aceptaPoliticaCookies': _cookies,
-      });
+      };
+      if (_google case final cuenta?) {
+        // El correo lo toma la API del idToken, no del formulario.
+        await Sesion.conGoogle(cuenta.idToken, datos);
+      } else {
+        await Sesion.registrar({
+          ...datos,
+          'usuario': _correo.text.trim(),
+          'confirmarUsuario': _confirmar.text.trim(),
+        });
+      }
       if (!mounted) return;
       // La API inicia sesión al registrar: sigue el asistente de datos del usuario.
       Navigator.of(context).pushAndRemoveUntil(
@@ -126,7 +182,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Registrarse')),
+      appBar: const EqTopBar(titulo: 'Registrarse'),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -145,6 +201,15 @@ class _RegistroScreenState extends State<RegistroScreen> {
                       style: EqText.bodySm,
                     ),
                     const SizedBox(height: EqSpace.lg),
+                    if (_google == null && Google.disponible) ...[
+                      AccesoGoogle(
+                        registro: true,
+                        habilitado: !_enviando,
+                        onCuenta: _conGoogle,
+                        onError: (m) => setState(() => _error = m),
+                      ),
+                      const SeparadorO(),
+                    ],
                     EqField(
                       etiqueta: 'Nombres',
                       child: TextFormField(
@@ -161,29 +226,35 @@ class _RegistroScreenState extends State<RegistroScreen> {
                       etiqueta: 'Correo',
                       child: TextFormField(
                         controller: _correo,
+                        readOnly: _google != null,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           hintText: 'Ingrese su correo',
+                          helperText: _google != null
+                              ? 'Cuenta de Google'
+                              : null,
                         ),
                         validator: (v) => _requerido(v, 'Ingrese un correo'),
                       ),
                     ),
-                    const SizedBox(height: EqSpace.md),
-                    EqField(
-                      etiqueta: 'Confirmar correo',
-                      child: TextFormField(
-                        controller: _confirmar,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          hintText: 'Vuelva a ingresar su correo',
+                    if (_google == null) ...[
+                      const SizedBox(height: EqSpace.md),
+                      EqField(
+                        etiqueta: 'Confirmar correo',
+                        child: TextFormField(
+                          controller: _confirmar,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            hintText: 'Vuelva a ingresar su correo',
+                          ),
+                          validator: (v) =>
+                              _requerido(v, 'Confirme su correo') ??
+                              (v!.trim() != _correo.text.trim()
+                                  ? 'Los correos no coinciden'
+                                  : null),
                         ),
-                        validator: (v) =>
-                            _requerido(v, 'Confirme su correo') ??
-                            (v!.trim() != _correo.text.trim()
-                                ? 'Los correos no coinciden'
-                                : null),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: EqSpace.md),
                     EqField(
                       etiqueta: 'País',
@@ -270,7 +341,9 @@ class _RegistroScreenState extends State<RegistroScreen> {
                     ],
                     const SizedBox(height: EqSpace.lg),
                     FilledButton(
-                      onPressed: _enviando ? null : _enviar,
+                      onPressed: _enviando || _conectandoGoogle
+                          ? null
+                          : _enviar,
                       child: _enviando
                           ? const SizedBox.square(
                               dimension: 20,

@@ -104,6 +104,11 @@ class _ProgresoState extends State<_Progreso> {
   late double? _pct = widget.inicial;
   double? _pctAnterior;
 
+  /// % cualitativo de cada nutriente en el último paso (GET ajuste/estado →
+  /// nutrientes), por nombreCampo. Vacío si el servidor aún no lo manda: las
+  /// barras usan entonces la simulación.
+  var _enCurso = const <String, double>{};
+
   @override
   void initState() {
     super.initState();
@@ -155,6 +160,14 @@ class _ProgresoState extends State<_Progreso> {
                 when p.toDouble() != _pct) {
               _pctAnterior = _pct;
               _pct = p.toDouble();
+            }
+            if (estado['nutrientes'] case final List lista
+                when lista.isNotEmpty) {
+              _enCurso = {
+                for (final n in lista.whereType<Json>())
+                  if (n['nombreCampo'] case final String campo)
+                    campo: numero(n['cualitativo']),
+              };
             }
           });
       }
@@ -254,6 +267,7 @@ class _ProgresoState extends State<_Progreso> {
                   nutrientes: widget.peores,
                   despues: _despues,
                   avance: _avance,
+                  enCurso: _enCurso,
                 ),
               ],
             ],
@@ -403,19 +417,22 @@ List<Nutriente> peoresNutrientes(List<Nutriente> todos, {int cuantos = 4}) {
   return orden.take(cuantos).toList();
 }
 
-/// Filas de nutrientes con su barra. Mientras corre el ajuste las barras suben
-/// **simuladas** según [avance] (el servidor no manda el avance por nutriente);
-/// con [despues] saltan al valor real final y muestran la diferencia.
+/// Filas de nutrientes con su barra. Mientras corre el ajuste las barras toman
+/// el valor real del último paso ([enCurso]); si el servidor no lo manda
+/// (versión anterior de la API) suben **simuladas** según [avance]. Con
+/// [despues] saltan al valor real final y muestran la diferencia.
 class _ListaPeores extends StatelessWidget {
   const _ListaPeores({
     required this.nutrientes,
     this.despues,
     this.avance = 0,
+    this.enCurso = const {},
   });
 
   final List<Nutriente> nutrientes;
   final AnalisisNutricional? despues;
   final double avance;
+  final Map<String, double> enCurso;
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +452,7 @@ class _ListaPeores extends StatelessWidget {
             nombre: n.nombre,
             antes: n.cualitativo,
             avance: avance,
+            enCurso: enCurso[n.campo],
             despues: despues == null
                 ? null
                 : despues!.nutrientes
@@ -455,12 +473,16 @@ class _BarraNutriente extends StatelessWidget {
     required this.nombre,
     required this.antes,
     required this.avance,
+    this.enCurso,
     this.despues,
   });
 
   final String nombre;
   final double antes;
   final double avance;
+
+  /// Valor real del último paso del ajuste, si el servidor lo mandó.
+  final double? enCurso;
   final double? despues;
 
   /// Simulación: el nutriente cierra la misma fracción de su brecha al 100 %
@@ -471,7 +493,7 @@ class _BarraNutriente extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final real = despues;
-    final meta = real ?? _simulado;
+    final meta = real ?? enCurso ?? _simulado;
     final delta = (real ?? antes) - antes;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: meta),

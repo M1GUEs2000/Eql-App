@@ -13,6 +13,10 @@ abstract final class Cambios {
   /// Ingesta abierta en "Mis dietas": la pestaña Buscar agrega alimentos ahí.
   static final ingestaActual = ValueNotifier<Ingesta?>(null);
 
+  /// Fecha de una dieta que "Mis dietas" debe abrir y optimizar (la elige el
+  /// aviso de dietas sin optimizar); la pestaña la vuelve a null al tomarla.
+  static final optimizar = ValueNotifier<String?>(null);
+
   static void avisar({String? fechaIngesta}) {
     if (fechaIngesta != null) Cambios.fechaIngesta = fechaIngesta;
     version.value++;

@@ -25,7 +25,6 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
   final _nombre = TextEditingController();
   final List<DietaGuardada> _dietas =
       Cambios.ingestaActual.value?.dietas ?? const [];
-  final _buscar = TextEditingController();
   var _modo = _Modo.plan;
   List<String>? _planes;
   String? _errorPlanes;
@@ -45,7 +44,6 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
   @override
   void dispose() {
     _nombre.dispose();
-    _buscar.dispose();
     super.dispose();
   }
 
@@ -202,6 +200,8 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
                 initialValue: _origen,
                 hint: const Text('Elija una dieta guardada'),
                 isExpanded: true,
+                // El menú abierto ocupa a lo sumo media pantalla.
+                menuMaxHeight: MediaQuery.sizeOf(context).height / 2,
                 items: [
                   for (final d in _dietas)
                     DropdownMenuItem(
@@ -241,7 +241,8 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
     );
   }
 
-  /// Buscador y lista de planes nutricionales (como «Nueva Ingesta» en la web).
+  /// Desplegable de planes nutricionales, igual que el de "Dieta de partida":
+  /// cerrado ocupa una sola línea.
   Widget _listaPlanes() {
     final planes = _planes;
     final error = _errorPlanes;
@@ -251,84 +252,25 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
         child: ErrorCarga(error, onReintentar: _cargarPlanes),
       );
     }
-    if (planes == null) return const SizedBox(height: 160, child: Cargando());
-    final termino = _buscar.text.trim().toLowerCase();
-    final visibles = [
-      for (final p in planes)
-        if (termino.isEmpty || p.toLowerCase().contains(termino)) p,
-    ];
+    if (planes == null) return const SizedBox(height: 80, child: Cargando());
     return EqField(
       etiqueta: 'Plan nutricional',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _buscar,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              hintText: 'Buscar plan...',
-              prefixIcon: Icon(Icons.search),
+      child: DropdownButtonFormField<String>(
+        initialValue: _plan,
+        hint: const Text('Elija un plan nutricional'),
+        isExpanded: true,
+        // El menú abierto ocupa a lo sumo media pantalla.
+        menuMaxHeight: MediaQuery.sizeOf(context).height / 2,
+        items: [
+          for (final p in planes)
+            DropdownMenuItem(
+              value: p,
+              child: Text(p, overflow: TextOverflow.ellipsis),
             ),
-          ),
-          const SizedBox(height: EqSpace.sm),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 280),
-            child: visibles.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(EqSpace.md),
-                    child: Text(
-                      'No hay planes que coincidan',
-                      style: EqText.bodySm,
-                    ),
-                  )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: visibles.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: EqSpace.xs),
-                    itemBuilder: (_, i) => _itemPlan(visibles[i]),
-                  ),
-          ),
         ],
-      ),
-    );
-  }
-
-  Widget _itemPlan(String plan) {
-    final elegido = plan == _plan;
-    final borde = BorderRadius.circular(EqRadius.md);
-    return Material(
-      color: elegido
-          ? EqColors.primary.withValues(alpha: 0.08)
-          : EqColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: borde,
-        side: BorderSide(
-          color: elegido ? EqColors.primary : EqColors.borderLight,
-          width: elegido ? 2 : 1,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: borde,
-        onTap: () => _elegirPlan(plan),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  plan,
-                  style: EqText.bodySm.copyWith(
-                    color: EqColors.onSurface,
-                    fontWeight: elegido ? FontWeight.w600 : null,
-                  ),
-                ),
-              ),
-              if (elegido)
-                Icon(Icons.check_circle, color: EqColors.primary, size: 20),
-            ],
-          ),
-        ),
+        onChanged: (p) {
+          if (p != null) _elegirPlan(p);
+        },
       ),
     );
   }
