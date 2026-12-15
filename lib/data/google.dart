@@ -28,12 +28,18 @@ abstract final class Google {
 
   static Future<void>? _inicio;
 
+  /// Interruptor general: false oculta "Continuar con Google" en el login y el
+  /// registro. Apagado para la primera publicación en Play Store; volver a true
+  /// cuando el cliente OAuth de Android tenga las huellas SHA-1 de subida y de Play.
+  static const _habilitado = false;
+
   /// Android, iOS y web. En web se usa el botón propio de Google
   /// (ver AccesoGoogle en boton_google.dart), porque ahí no se puede abrir el selector por código.
   static bool get disponible =>
-      kIsWeb ||
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      _habilitado &&
+      (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static Future<void> iniciar() => _inicio ??= GoogleSignIn.instance.initialize(
     // En web el Client ID Web es el de la página y no admite serverClientId.

@@ -63,11 +63,12 @@ abstract final class Api {
         if (value != null && '$value'.isNotEmpty) key: '$value',
     };
     final url = Uri.parse('$base/$ruta').replace(queryParameters: parametros.isEmpty ? null : parametros);
+    final esCuenta = ruta == 'cuenta' || ruta.startsWith('cuenta/');
     final pedido = http.Request(metodo, url)
       ..headers.addAll({
         'Accept': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
-        if (pacienteId != null) 'X-Paciente-Id': '$pacienteId',
+        if (pacienteId != null && !esCuenta) 'X-Paciente-Id': '$pacienteId',
       });
     if (cuerpo != null) {
       // Sin escapar: el servidor no reconoce "ndCircMuñeca" si la ñ llega como ñ.

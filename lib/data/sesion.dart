@@ -1,7 +1,16 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
+import 'cache_dietas.dart';
 import 'google.dart';
+
+/// Disponibilidad y texto de aviso del servidor para eliminar la cuenta.
+class EstadoEliminarCuenta {
+  const EstadoEliminarCuenta({required this.disponible, this.aviso = ''});
+
+  final bool disponible;
+  final String aviso;
+}
 
 /// Perfil del usuario dueño del token (datos.perfil de auth/login).
 class Perfil {
@@ -93,6 +102,32 @@ abstract final class Sesion {
     await _olvidar();
   }
 
+  /// Comprueba si el backend tiene activo el endpoint para eliminar la cuenta.
+  /// Si responde 404/405/403 o falla la conexión, queda como no disponible.
+  static Future<EstadoEliminarCuenta> consultarEliminarCuenta() async {
+    try {
+      final datos = await Api.get('cuenta/eliminar');
+      if (datos is Map<String, dynamic> && datos['disponible'] == true) {
+        return EstadoEliminarCuenta(
+          disponible: true,
+          aviso: (datos['aviso'] as String? ?? '').trim(),
+        );
+      }
+      return const EstadoEliminarCuenta(disponible: false);
+    } on ApiError {
+      return const EstadoEliminarCuenta(disponible: false);
+    }
+  }
+
+  /// Elimina permanentemente la cuenta en el servidor y limpia la sesión local.
+  static Future<String> eliminarCuenta() async {
+    await Api.delete('cuenta');
+    final mensaje = Api.ultimoMensaje ?? 'Tu cuenta ha sido eliminada.';
+    await Google.salir();
+    await _olvidar();
+    return mensaje;
+  }
+
   static Future<void> _guardar(Map<String, dynamic> datos) async {
     Api.token = datos['token'] as String;
     perfil = Perfil.desdeJson(datos['perfil'] as Map<String, dynamic>);
@@ -101,7 +136,9 @@ abstract final class Sesion {
 
   static Future<void> _olvidar() async {
     Api.token = null;
+    Api.pacienteId = null;
     perfil = null;
+    CacheDietas.limpiar();
     await _almacen.delete(key: _claveToken);
   }
 

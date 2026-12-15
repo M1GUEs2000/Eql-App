@@ -37,12 +37,14 @@ Future<Json?> esperarAjuste(
 }) async {
   final resultado = await showDialog<_Fin>(
     context: context,
-    barrierDismissible: false,
+    // Tocar fuera o "atrás" pasa por el PopScope del diálogo: con la dieta ya
+    // optimizada equivale a "Listo"; mientras corre no hace nada.
+    barrierDismissible: true,
     builder: (_) => _Progreso(
       tipo: tipo,
       fecha: fecha,
       inicial: satisfaccionInicial,
-      peores: peoresNutrientes(nutrientesIniciales ?? const []),
+      nutrientes: nutrientesIniciales ?? const [],
       alCompletar: alCompletar,
     ),
   );
@@ -70,7 +72,7 @@ class _Progreso extends StatefulWidget {
     required this.tipo,
     required this.fecha,
     this.inicial,
-    this.peores = const [],
+    this.nutrientes = const [],
     this.alCompletar,
   });
 
@@ -78,8 +80,8 @@ class _Progreso extends StatefulWidget {
   final String fecha;
   final Future<AnalisisNutricional?> Function(Json resultado)? alCompletar;
 
-  /// Los nutrientes más bajos de la dieta antes de optimizar.
-  final List<Nutriente> peores;
+  /// Los nutrientes de la dieta antes de optimizar (se muestran los más bajos).
+  final List<Nutriente> nutrientes;
 
   /// Satisfacción de la dieta antes de empezar; el círculo arranca ahí.
   final double? inicial;
@@ -233,63 +235,73 @@ class _ProgresoState extends State<_Progreso> {
     final hayBoton =
         listo ||
         (_fase == _Fase.corriendo && widget.tipo == TipoAjuste.automatico);
-    return AlertDialog(
-      title: Text(listo ? 'Dieta optimizada' : 'Optimizando'),
-      // Todo mide lo mismo en cada fase para que el diálogo no cambie de tamaño:
-      // ancho fijo, mensaje en una caja de alto fijo y botón que solo se oculta.
-      content: SizedBox(
-        width: 300,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _CirculoSatisfaccion(
-                pct: _pct,
-                anterior: _pctAnterior,
-                girando: !listo,
-              ),
-              const SizedBox(height: EqSpace.md),
-              SizedBox(
-                height: 60,
-                child: Center(
-                  child: Text(
-                    _mensaje,
-                    style: EqText.bodySm,
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+    // Cerrar sin tocar "Listo" (atrás, tocar fuera) también conserva la dieta
+    // optimizada: los cambios ya se aplicaron y quien llama debe recargarla.
+    // Mientras corre o se aplica, el diálogo no se cierra así (para cancelar
+    // está el botón).
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _fase == _Fase.listo) _cerrar(_Completado(_datos));
+      },
+      child: AlertDialog(
+        title: Text(listo ? 'Dieta optimizada' : 'Optimizando'),
+        // Todo mide lo mismo en cada fase para que el diálogo no cambie de tamaño:
+        // ancho fijo, mensaje en una caja de alto fijo y botón que solo se oculta.
+        content: SizedBox(
+          width: 300,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CirculoSatisfaccion(
+                  pct: _pct,
+                  anterior: _pctAnterior,
+                  girando: !listo,
+                ),
+                const SizedBox(height: EqSpace.md),
+                SizedBox(
+                  height: 60,
+                  child: Center(
+                    child: Text(
+                      _mensaje,
+                      style: EqText.bodySm,
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
-              ),
-              if (widget.peores.isNotEmpty) ...[
-                const SizedBox(height: EqSpace.md),
-                _ListaPeores(
-                  nutrientes: widget.peores,
-                  despues: _despues,
-                  avance: _avance,
-                  enCurso: _enCurso,
-                ),
+                if (widget.nutrientes.isNotEmpty) ...[
+                  const SizedBox(height: EqSpace.md),
+                  _ListaPeores(
+                    nutrientes: widget.nutrientes,
+                    despues: _despues,
+                    avance: _avance,
+                    enCurso: _enCurso,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
+        actions: [
+          Visibility(
+            visible: hayBoton,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: TextButton(
+              onPressed: listo
+                  ? () => _cerrar(_Completado(_datos))
+                  : _cancelando
+                  ? null
+                  : _cancelar,
+              child: Text(listo ? 'Listo' : 'Cancelar'),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        Visibility(
-          visible: hayBoton,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: TextButton(
-            onPressed: listo
-                ? () => _cerrar(_Completado(_datos))
-                : _cancelando
-                ? null
-                : _cancelar,
-            child: Text(listo ? 'Listo' : 'Cancelar'),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -410,17 +422,14 @@ class _CirculoSatisfaccion extends StatelessWidget {
   }
 }
 
-/// Los [cuantos] nutrientes con menor % cualitativo (el orden por defecto del análisis).
-List<Nutriente> peoresNutrientes(List<Nutriente> todos, {int cuantos = 4}) {
-  final orden = [...todos]
-    ..sort((a, b) => a.cualitativo.compareTo(b.cualitativo));
-  return orden.take(cuantos).toList();
-}
-
-/// Filas de nutrientes con su barra. Mientras corre el ajuste las barras toman
-/// el valor real del último paso ([enCurso]); si el servidor no lo manda
-/// (versión anterior de la API) suben **simuladas** según [avance]. Con
-/// [despues] saltan al valor real final y muestran la diferencia.
+/// Los nutrientes más bajos **en cada momento** del ajuste, el peor arriba.
+/// Se ordenan todos los nutrientes por su valor actual y se muestran los
+/// [_cuantos] primeros: al mejorar uno baja de posición (o sale y entra otro),
+/// deslizándose a su nuevo lugar.
+///
+/// Valor actual: con [despues], el real final; si el servidor manda el último
+/// paso ([enCurso]), ese (los que no vengan siguen en su valor inicial); si no
+/// manda nada (versión anterior de la API), una **simulación** según [avance].
 class _ListaPeores extends StatelessWidget {
   const _ListaPeores({
     required this.nutrientes,
@@ -429,13 +438,46 @@ class _ListaPeores extends StatelessWidget {
     this.enCurso = const {},
   });
 
+  /// Todos los nutrientes de la dieta antes de optimizar.
   final List<Nutriente> nutrientes;
   final AnalisisNutricional? despues;
   final double avance;
   final Map<String, double> enCurso;
 
+  static const _cuantos = 4;
+  static const _fila = 36.0;
+
+  /// Simulación: el nutriente cierra la misma fracción de su brecha al 100 %
+  /// que la satisfacción, con un 15 % de margen para que el valor real final
+  /// no quede muy por debajo de lo que se vio subir.
+  double _simulado(double antes) =>
+      antes + math.max(0, 100 - antes) * avance * 0.85;
+
+  double _actual(Nutriente n) {
+    final d = despues;
+    if (d != null) {
+      return d.nutrientes
+              .where((x) => x.campo == n.campo)
+              .firstOrNull
+              ?.cualitativo ??
+          n.cualitativo;
+    }
+    if (enCurso.isEmpty) return _simulado(n.cualitativo);
+    return enCurso[n.campo] ?? n.cualitativo;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final valores = {for (final n in nutrientes) n: _actual(n)};
+    final orden = [...nutrientes]
+      ..sort((a, b) {
+        final c = valores[a]!.compareTo(valores[b]!);
+        return c != 0 ? c : a.campo.compareTo(b.campo);
+      });
+    final visibles = math.min(_cuantos, orden.length);
+    final duracion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 500);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -447,22 +489,41 @@ class _ListaPeores extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: EqSpace.sm),
-        for (final n in nutrientes) ...[
-          _BarraNutriente(
-            nombre: n.nombre,
-            antes: n.cualitativo,
-            avance: avance,
-            enCurso: enCurso[n.campo],
-            despues: despues == null
-                ? null
-                : despues!.nutrientes
-                          .where((x) => x.campo == n.campo)
-                          .firstOrNull
-                          ?.cualitativo ??
-                      n.cualitativo,
+        // Todas las filas viven en el Stack (con su key) para que, al cambiar de
+        // puesto, se deslicen en vez de saltar; las que pasan del 4.º puesto
+        // quedan debajo, recortadas y transparentes.
+        ClipRect(
+          child: SizedBox(
+            height: visibles * _fila,
+            child: Stack(
+              children: [
+                for (final (i, n) in orden.indexed)
+                  AnimatedPositioned(
+                    key: ValueKey('${n.campo}|${n.nombre}'),
+                    duration: duracion,
+                    curve: Curves.easeInOutCubic,
+                    top: i * _fila,
+                    left: 0,
+                    right: 0,
+                    height: _fila,
+                    child: ExcludeSemantics(
+                      excluding: i >= _cuantos,
+                      child: AnimatedOpacity(
+                        opacity: i < _cuantos ? 1 : 0,
+                        duration: duracion,
+                        child: _BarraNutriente(
+                          nombre: n.nombre,
+                          antes: n.cualitativo,
+                          meta: valores[n]!,
+                          final_: despues != null,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: EqSpace.sm),
-        ],
+        ),
       ],
     );
   }
@@ -472,29 +533,22 @@ class _BarraNutriente extends StatelessWidget {
   const _BarraNutriente({
     required this.nombre,
     required this.antes,
-    required this.avance,
-    this.enCurso,
-    this.despues,
+    required this.meta,
+    required this.final_,
   });
 
   final String nombre;
   final double antes;
-  final double avance;
 
-  /// Valor real del último paso del ajuste, si el servidor lo mandó.
-  final double? enCurso;
-  final double? despues;
+  /// Valor al que anima la barra (actual o final).
+  final double meta;
 
-  /// Simulación: el nutriente cierra la misma fracción de su brecha al 100 %
-  /// que la satisfacción, con un 15 % de margen para que el valor real final
-  /// no quede muy por debajo de lo que se vio subir.
-  double get _simulado => antes + math.max(0, 100 - antes) * avance * 0.85;
+  /// [meta] es el valor real final: se muestra la diferencia con [antes].
+  final bool final_;
 
   @override
   Widget build(BuildContext context) {
-    final real = despues;
-    final meta = real ?? enCurso ?? _simulado;
-    final delta = (real ?? antes) - antes;
+    final delta = final_ ? meta - antes : 0.0;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: meta),
       duration: MediaQuery.disableAnimationsOf(context)
@@ -519,7 +573,7 @@ class _BarraNutriente extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (real != null && delta.abs() >= 0.05) ...[
+                  if (final_ && delta.abs() >= 0.05) ...[
                     Icon(
                       delta > 0 ? Icons.arrow_upward : Icons.arrow_downward,
                       size: 12,

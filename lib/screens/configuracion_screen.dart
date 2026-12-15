@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../data/api.dart';
 import '../data/apariencia.dart';
 import '../data/sesion.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
 import '../widgets/eq_top_bar.dart';
+import '../widgets/hoja_inferior.dart';
+import 'bienvenida_screen.dart';
 
 class ConfiguracionScreen extends StatelessWidget {
   const ConfiguracionScreen({super.key});
@@ -392,49 +395,415 @@ class _Cuenta extends StatelessWidget {
   }
 }
 
-/// La API v1 no permite eliminar la cuenta; la opción queda visible pero
-/// deshabilitada hasta que exista el endpoint.
-class _EliminarCuenta extends StatelessWidget {
+/// Consulta al servidor si la eliminación de cuenta está activa (`GET cuenta/eliminar`).
+/// Si el endpoint aún no existe en producción (404/405) o el rol no tiene permiso,
+/// mantiene la tarjeta deshabilitada con el aviso de que aún no está disponible.
+class _EliminarCuenta extends StatefulWidget {
   const _EliminarCuenta();
 
   @override
+  State<_EliminarCuenta> createState() => _EliminarCuentaState();
+}
+
+class _EliminarCuentaState extends State<_EliminarCuenta> {
+  EstadoEliminarCuenta _estado = const EstadoEliminarCuenta(disponible: false);
+
+  @override
+  void initState() {
+    super.initState();
+    _verificarDisponibilidad();
+  }
+
+  Future<void> _verificarDisponibilidad() async {
+    final estado = await Sesion.consultarEliminarCuenta();
+    if (!mounted) return;
+    setState(() => _estado = estado);
+  }
+
+  Future<void> _abrirConfirmacion() async {
+    final navegador = Navigator.of(context);
+    final mensajero = ScaffoldMessenger.of(context);
+    final resultado = await abrirHoja<_ResultadoEliminar>(
+      context,
+      _HojaEliminarCuenta(aviso: _estado.aviso),
+    );
+    if (!mounted || resultado == null) return;
+    switch (resultado) {
+      case _CuentaEliminada(:final mensaje):
+        navegador.pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const BienvenidaScreen()),
+          (_) => false,
+        );
+        mensajero
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(mensaje)));
+      case _EndpointNoDisponible():
+        setState(
+          () => _estado = const EstadoEliminarCuenta(disponible: false),
+        );
+        mostrarMensaje(
+          context,
+          'Esta opción todavía no está disponible en el servidor.',
+        );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Semantics(
-      enabled: false,
-      child: EqCard(
-        sombra: false,
-        color: EqColors.surfaceLow,
-        borde: EqColors.borderFaint,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.delete_outline,
-              color: EqColors.errorText.withValues(alpha: 0.45),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Eliminar cuenta',
-                    style: EqText.label.copyWith(
-                      color: EqColors.textFaint,
-                      fontWeight: FontWeight.w600,
+    if (!_estado.disponible) {
+      return Semantics(
+        enabled: false,
+        child: EqCard(
+          sombra: false,
+          color: EqColors.surfaceLow,
+          borde: EqColors.borderFaint,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.delete_outline,
+                color: EqColors.errorText.withValues(alpha: 0.45),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Eliminar cuenta',
+                      style: EqText.label.copyWith(
+                        color: EqColors.textFaint,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Todavía no está disponible en la app. Puedes eliminarla '
+                      'desde web.equilibra.ec, en Gestión de usuario.',
+                      style: EqText.bodySm,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return EqCard(
+      sombra: false,
+      borde: EqColors.error.withValues(alpha: 0.35),
+      onTap: _abrirConfirmacion,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(Icons.delete_outline, color: EqColors.errorText),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Eliminar cuenta',
+                  style: EqText.label.copyWith(
+                    color: EqColors.errorText,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Todavía no está disponible en la app. Puedes eliminarla '
-                    'desde Equilibra en la web, en Configuración.',
-                    style: EqText.bodySm,
-                  ),
-                ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Borra tu cuenta y tus datos de forma permanente.',
+                  style: EqText.bodySm,
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right, color: EqColors.textFaint),
+        ],
+      ),
+    );
+  }
+}
+
+sealed class _ResultadoEliminar {
+  const _ResultadoEliminar();
+}
+
+final class _CuentaEliminada extends _ResultadoEliminar {
+  const _CuentaEliminada(this.mensaje);
+  final String mensaje;
+}
+
+final class _EndpointNoDisponible extends _ResultadoEliminar {
+  const _EndpointNoDisponible();
+}
+
+class _HojaEliminarCuenta extends StatefulWidget {
+  const _HojaEliminarCuenta({required this.aviso});
+
+  final String aviso;
+
+  @override
+  State<_HojaEliminarCuenta> createState() => _HojaEliminarCuentaState();
+}
+
+class _HojaEliminarCuentaState extends State<_HojaEliminarCuenta> {
+  static const _seElimina = [
+    (Icons.badge_outlined, 'Tus datos personales y antropométricos'),
+    (Icons.fact_check_outlined, 'Evaluaciones, objetivos y gasto calórico'),
+    (Icons.restaurant_outlined, 'Dietas, ingestas, costos y despensa'),
+    (Icons.forum_outlined, 'Mensajes del chat y tus citas'),
+    (Icons.photo_library_outlined, 'Los archivos de tu galería'),
+    (Icons.key_outlined, 'Tu acceso a Equilibra (usuario y contraseña)'),
+  ];
+
+  static const _seConserva = [
+    (Icons.bar_chart_outlined, 'Estadísticas de uso del sistema, sin datos clínicos'),
+    (Icons.public_outlined, 'Registro de accesos por dirección IP, con fines estadísticos'),
+  ];
+
+  var _acepto = false;
+  var _eliminando = false;
+  String? _error;
+
+  Future<void> _confirmarYEliminar() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar tu cuenta y todos tus datos?'),
+        content: const Text(
+          'Esta acción es permanente y no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: EqColors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sí, eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+
+    setState(() {
+      _eliminando = true;
+      _error = null;
+    });
+    try {
+      final mensaje = await Sesion.eliminarCuenta();
+      if (!mounted) return;
+      Navigator.of(context).pop(_CuentaEliminada(mensaje));
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.estado == 404 || e.estado == 405) {
+        Navigator.of(context).pop(const _EndpointNoDisponible());
+        return;
+      }
+      setState(() {
+        _eliminando = false;
+        _error = e.detalle;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_eliminando,
+      child: HojaInferior(
+        titulo: 'Eliminar mi cuenta',
+        subtitulo: 'Esta acción es permanente y no se puede deshacer.',
+        pie: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: EqText.bodySm.copyWith(color: EqColors.errorText),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: EqSpace.sm),
+            ],
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: EqColors.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: _acepto && !_eliminando ? _confirmarYEliminar : null,
+              icon: _eliminando
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.delete_forever_outlined),
+              label: Text(_eliminando ? 'Eliminando...' : 'Eliminar mi cuenta'),
+            ),
+          ],
+        ),
+        child: ListView(
+          padding: const EdgeInsets.all(EqSpace.md),
+          children: [
+            _BloqueDetalle(
+              titulo: 'Se eliminará',
+              iconoTitulo: Icons.delete_outline,
+              colorTitulo: EqColors.errorText,
+              fondo: EqColors.errorBg,
+              borde: EqColors.error.withValues(alpha: 0.25),
+              items: _seElimina,
+            ),
+            const SizedBox(height: 12),
+            _BloqueDetalle(
+              titulo: 'Se conserva',
+              iconoTitulo: Icons.shield_outlined,
+              colorTitulo: EqColors.acento,
+              fondo: EqColors.surfaceLow,
+              borde: EqColors.borderLight,
+              items: _seConserva,
+              nota:
+                  'Tu nombre de usuario queda libre y podrás registrarte de '
+                  'nuevo como una cuenta nueva, sin tus datos anteriores.',
+            ),
+            if (widget.aviso.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              EqCard(
+                sombra: false,
+                color: EqColors.surfaceLow,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: EqColors.acento,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Antes de continuar',
+                          style: EqText.label.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(widget.aviso, style: EqText.bodySm),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: EqSpace.md),
+            InkWell(
+              onTap: _eliminando
+                  ? null
+                  : () => setState(() => _acepto = !_acepto),
+              borderRadius: BorderRadius.circular(EqRadius.base),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Checkbox(
+                      value: _acepto,
+                      activeColor: EqColors.error,
+                      onChanged: _eliminando
+                          ? null
+                          : (v) => setState(() => _acepto = v ?? false),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          'Entiendo que mi cuenta y mis datos se eliminarán para siempre.',
+                          style: EqText.label,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BloqueDetalle extends StatelessWidget {
+  const _BloqueDetalle({
+    required this.titulo,
+    required this.iconoTitulo,
+    required this.colorTitulo,
+    required this.fondo,
+    required this.borde,
+    required this.items,
+    this.nota,
+  });
+
+  final String titulo;
+  final IconData iconoTitulo;
+  final Color colorTitulo;
+  final Color fondo;
+  final Color borde;
+  final List<(IconData, String)> items;
+  final String? nota;
+
+  @override
+  Widget build(BuildContext context) {
+    return EqCard(
+      sombra: false,
+      color: fondo,
+      borde: borde,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(iconoTitulo, size: 18, color: colorTitulo),
+              const SizedBox(width: 8),
+              Text(
+                titulo,
+                style: EqText.label.copyWith(
+                  color: colorTitulo,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final (i, (icono, texto)) in items.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icono, size: 16, color: EqColors.textMuted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    texto,
+                    style: EqText.bodySm.copyWith(color: EqColors.onSurface),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (nota != null) ...[
+            const SizedBox(height: 10),
+            Text(nota!, style: EqText.bodySm),
+          ],
+        ],
       ),
     );
   }
