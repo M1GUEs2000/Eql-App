@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/cambios.dart';
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/aviso_dietas.dart';
 import '../widgets/tutorial_barra.dart';
@@ -48,6 +49,16 @@ const _pasosTutorial = [
   ),
 ];
 
+/// IdPagina de cada pestaña, en el orden de la barra. El IndexedStack crea
+/// las cinco al entrar, así que el aviso se da al mostrar cada una.
+const _paginasPestana = [
+  'NMIPROCESO',
+  'NDIETASEINGESTA',
+  'NVERBUSQUEDA',
+  'NGASTOCALORICO',
+  'NEVALUACION',
+];
+
 class _ShellScreenState extends State<ShellScreen> {
   int _pestana = 0;
   final _barra = GlobalKey();
@@ -56,6 +67,7 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
+    Seguimiento.pantalla(_paginasPestana[_pestana]);
     // Tras el primer frame la barra ya tiene tamaño y se puede ubicar cada pestaña.
     // Recién registrado no hay dietas: solo se ofrece el tutorial.
     WidgetsBinding.instance.addPostFrameCallback(
@@ -112,7 +124,10 @@ class _ShellScreenState extends State<ShellScreen> {
     if (si == true && mounted) setState(() => _enTutorial = true);
   }
 
-  void _ir(int pestana) => setState(() => _pestana = pestana);
+  void _ir(int pestana) {
+    if (pestana != _pestana) Seguimiento.pantalla(_paginasPestana[pestana]);
+    setState(() => _pestana = pestana);
+  }
 
   @override
   Widget build(BuildContext context) {

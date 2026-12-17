@@ -27,12 +27,16 @@ enum TipoAjuste {
 /// si devuelve el análisis de la dieta resultante, anima el círculo y los 4
 /// nutrientes más bajos hasta sus valores finales; se cierra con "Listo".
 /// Si [alCompletar] devuelve null el diálogo se cierra directamente.
+///
+/// [iniciar] es la llamada que arranca el ajuste en el servidor: corre ya con
+/// el diálogo abierto, para que aparezca al instante y no tras la respuesta.
 Future<Json?> esperarAjuste(
   BuildContext context, {
   required TipoAjuste tipo,
   required String fecha,
   double? satisfaccionInicial,
   List<Nutriente>? nutrientesIniciales,
+  Future<void> Function()? iniciar,
   Future<AnalisisNutricional?> Function(Json resultado)? alCompletar,
 }) async {
   final resultado = await showDialog<_Fin>(
@@ -45,6 +49,7 @@ Future<Json?> esperarAjuste(
       fecha: fecha,
       inicial: satisfaccionInicial,
       nutrientes: nutrientesIniciales ?? const [],
+      iniciar: iniciar,
       alCompletar: alCompletar,
     ),
   );
@@ -73,11 +78,13 @@ class _Progreso extends StatefulWidget {
     required this.fecha,
     this.inicial,
     this.nutrientes = const [],
+    this.iniciar,
     this.alCompletar,
   });
 
   final TipoAjuste tipo;
   final String fecha;
+  final Future<void> Function()? iniciar;
   final Future<AnalisisNutricional?> Function(Json resultado)? alCompletar;
 
   /// Los nutrientes de la dieta antes de optimizar (se muestran los más bajos).
@@ -90,13 +97,18 @@ class _Progreso extends StatefulWidget {
   State<_Progreso> createState() => _ProgresoState();
 }
 
-enum _Fase { corriendo, aplicando, listo }
+enum _Fase { iniciando, corriendo, aplicando, listo }
 
 class _ProgresoState extends State<_Progreso> {
   Timer? _temporizador;
   var _mensaje = 'Equilibra está ajustando la dieta. Puede tardar un poco.';
   var _cancelando = false;
-  var _fase = _Fase.corriendo;
+  late var _fase = widget.iniciar == null ? _Fase.corriendo : _Fase.iniciando;
+
+  /// Ya se pidió cerrar el diálogo. Un segundo pop (doble toque en "Listo",
+  /// cancelar justo al terminar, dos respuestas a la vez) sacaría la pantalla
+  /// de abajo y dejaría la app en negro: todo cierre pasa por [_cerrar].
+  var _cerrado = false;
 
   /// Análisis de la dieta ya optimizada y resultado del ajuste, en la fase [_Fase.listo].
   AnalisisNutricional? _despues;
@@ -114,10 +126,29 @@ class _ProgresoState extends State<_Progreso> {
   @override
   void initState() {
     super.initState();
-    _temporizador = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => _consultar(),
-    );
+    _arrancar();
+  }
+
+  Future<void> _arrancar() async {
+    if (widget.iniciar case final iniciar?) {
+      try {
+        await iniciar();
+      } on ApiError catch (e) {
+        if (mounted) _cerrar(_Fallo(e));
+        return;
+      }
+      if (!mounted || _cerrado) return;
+      setState(() => _fase = _Fase.corriendo);
+    }
+    _programar();
+  }
+
+  /// La próxima consulta sale 2 s después de que responde la anterior, nunca
+  /// encima: con el servidor lento dos respuestas juntas cerraban dos veces.
+  void _programar() {
+    _temporizador?.cancel();
+    if (_cerrado || _fase != _Fase.corriendo) return;
+    _temporizador = Timer(const Duration(seconds: 2), _consultar);
   }
 
   @override
@@ -132,7 +163,7 @@ class _ProgresoState extends State<_Progreso> {
         'tipo': widget.tipo.codigo,
         'fecha': widget.fecha,
       }) as Json;
-      if (!mounted || _fase != _Fase.corriendo) return;
+      if (!mounted || _cerrado || _fase != _Fase.corriendo) return;
       switch (estado['estado']) {
         case 'COMPLETADO':
           _completar((estado['resultado'] as Json?) ?? const {});
@@ -172,6 +203,7 @@ class _ProgresoState extends State<_Progreso> {
               };
             }
           });
+          _programar();
       }
     } on ApiError catch (e) {
       if (mounted) _cerrar(_Fallo(e));
@@ -182,6 +214,7 @@ class _ProgresoState extends State<_Progreso> {
   /// cambios y trae el análisis final para animar el resultado aquí mismo.
   Future<void> _completar(Json datos) async {
     _temporizador?.cancel();
+    if (_cerrado || _fase != _Fase.corriendo) return;
     final alCompletar = widget.alCompletar;
     if (alCompletar == null) return _cerrar(_Completado(datos));
     setState(() {
@@ -190,7 +223,7 @@ class _ProgresoState extends State<_Progreso> {
     });
     try {
       final despues = await alCompletar(datos);
-      if (!mounted) return;
+      if (!mounted || _cerrado) return;
       if (despues == null) return _cerrar(_Completado(datos));
       setState(() {
         _fase = _Fase.listo;
@@ -207,17 +240,20 @@ class _ProgresoState extends State<_Progreso> {
 
   void _cerrar(_Fin fin) {
     _temporizador?.cancel();
+    if (_cerrado || !mounted) return;
+    _cerrado = true;
     Navigator.of(context).pop(fin);
   }
 
   Future<void> _cancelar() async {
+    _temporizador?.cancel();
     setState(() => _cancelando = true);
     try {
       await Api.post('ajuste/automatico/cancelar', {'fecha': widget.fecha});
     } on ApiError {
-      // Si ya terminó, la próxima consulta lo dirá.
+      // Si ya terminó, igual se cierra como cancelado.
     }
-    if (mounted) _cerrar(_Cancelado());
+    _cerrar(_Cancelado());
   }
 
   /// Cuánto de la brecha de satisfacción ya se cerró (0..1). Mueve los nutrientes

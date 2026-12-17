@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/google.dart';
+import '../data/seguimiento.dart';
 import '../data/sesion.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/boton_google.dart';
@@ -23,6 +24,12 @@ class _LoginScreenState extends State<LoginScreen> {
   var _enviando = false;
   var _conectandoGoogle = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    Seguimiento.visita('NVERLOGIN');
+  }
 
   @override
   void dispose() {

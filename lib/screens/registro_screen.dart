@@ -1,3 +1,4 @@
+import '../widgets/campo_opciones.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +10,7 @@ import '../widgets/boton_google.dart';
 import '../widgets/eq_basicos.dart';
 import '../widgets/eq_top_bar.dart';
 import '../widgets/hoja_politica.dart';
+import '../data/seguimiento.dart';
 import 'ficha_guiada_screen.dart';
 
 class RegistroScreen extends StatefulWidget {
@@ -62,6 +64,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
   @override
   void initState() {
     super.initState();
+    Seguimiento.visita('NVERREGISTRO');
     if (widget.google case final cuenta?) _usarGoogle(cuenta);
   }
 
@@ -223,7 +226,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
                     ),
                     const SizedBox(height: EqSpace.md),
                     EqField(
-                      etiqueta: 'Correo',
+                      etiqueta: 'Correo (Usuario)',
                       child: TextFormField(
                         controller: _correo,
                         readOnly: _google != null,
@@ -258,15 +261,14 @@ class _RegistroScreenState extends State<RegistroScreen> {
                     const SizedBox(height: EqSpace.md),
                     EqField(
                       etiqueta: 'País',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _pais,
-                        hint: const Text('Seleccione un país'),
-                        items: [
+                      child: CampoOpciones<String>(
+                        valor: _pais,
+                        hint: 'Seleccione un país',
+                        titulo: 'País',
+                        icono: Icons.public,
+                        opciones: [
                           for (final p in _paises.entries)
-                            DropdownMenuItem(
-                              value: p.key,
-                              child: Text(p.value),
-                            ),
+                            OpcionCampo(p.key, p.value),
                         ],
                         onChanged: (v) => setState(() => _pais = v),
                         validator: (v) =>
@@ -276,19 +278,13 @@ class _RegistroScreenState extends State<RegistroScreen> {
                     const SizedBox(height: EqSpace.md),
                     EqField(
                       etiqueta: '¿Cómo se enteró?',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _seEntero,
-                        hint: const Text('Seleccione una opción'),
-                        isExpanded: true,
-                        items: [
+                      child: CampoOpciones<String>(
+                        valor: _seEntero,
+                        titulo: '¿Cómo se enteró?',
+                        icono: Icons.campaign_outlined,
+                        opciones: [
                           for (final m in _medios.entries)
-                            DropdownMenuItem(
-                              value: m.key,
-                              child: Text(
-                                m.value,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
+                            OpcionCampo(m.key, m.value),
                         ],
                         onChanged: (v) => setState(() => _seEntero = v),
                         validator: (v) =>

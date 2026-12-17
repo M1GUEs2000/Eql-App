@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/api.dart';
 import 'data/apariencia.dart';
+import 'data/seguimiento.dart';
 import 'data/sesion.dart';
 import 'screens/bienvenida_screen.dart';
 import 'screens/splash_screen.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
     );
   };
   await Apariencia.cargar();
+  await Seguimiento.cargar();
   runApp(const EquilibraApp());
 }
 

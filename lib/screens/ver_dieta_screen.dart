@@ -16,6 +16,7 @@ import '../widgets/eq_basicos.dart';
 import '../widgets/opcion_card.dart';
 import '../widgets/eq_top_bar.dart';
 import '../widgets/fecha_libre.dart';
+import '../widgets/popup_alimento.dart';
 import '../widgets/popup_buscar.dart';
 import '../widgets/progreso_ajuste.dart';
 import '../widgets/selector_dieta.dart';
@@ -227,12 +228,12 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
     final fecha = _ingesta!.fecha;
     await _porCada(
       nuevos,
-      (a) => Api.post('ingesta/alimentos', {
-        'codigo': a.codigo,
-        'tipo': a.tipoIngesta,
-        'comida': comida.nombre,
-        'fecha': fecha,
-      }),
+      (e) => agregarAlimento(
+        e.alimento,
+        comida: comida.nombre,
+        fecha: fecha,
+        porcion: e.porcion,
+      ),
       'agregados a ${comida.nombre}',
     );
   }
@@ -455,6 +456,7 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
         'fecha': ingesta.fecha,
         'tipo': 'ALIMENTO',
         'ids': seleccion.map((i) => i.id).join(','),
+        'seguimiento': false,
       }) as Json;
       if (!mounted) return;
       await verAnalisis(
@@ -464,6 +466,7 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
             : '${seleccion.length} alimentos',
         AnalisisNutricional.desdeJson(datos),
         titulo: 'Ver nutrientes',
+        idPagina: 'VERNUTRIENTES',
       );
     } on ApiError catch (e) {
       if (mounted) mostrarMensaje(context, e.detalle);
@@ -482,6 +485,7 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
             await Api.get('analisis', {
               'fecha': ingesta.fecha,
               'tipo': 'DIA-COMPLETO',
+              'seguimiento': false,
             }) as Json,
           );
       if (!mounted) return;
@@ -644,7 +648,11 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
   Future<AnalisisNutricional?> _analisisFinal(String fecha) async {
     try {
       return AnalisisNutricional.desdeJson(
-        await Api.get('analisis', {'fecha': fecha, 'tipo': 'DIA-COMPLETO'})
+        await Api.get('analisis', {
+              'fecha': fecha,
+              'tipo': 'DIA-COMPLETO',
+              'seguimiento': false,
+            })
             as Json,
       );
     } on ApiError {
@@ -657,18 +665,18 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
       for (final c in _ingesta!.comidas)
         for (final i in c.items) i.id: i.codigo,
     };
-    await Api.post('ajuste/automatico', {
-      'fecha': fecha,
-      'permitirIntercambio': intercambio,
-      'origen': 'app-movil',
-    });
-    if (!mounted) return null;
     final resultado = await esperarAjuste(
       context,
       tipo: TipoAjuste.automatico,
       fecha: fecha,
       satisfaccionInicial: _analisis?.satisfaccion,
       nutrientesIniciales: _analisis?.nutrientes,
+      // Arranca con el diálogo ya abierto: aparece al tocar, sin esperar al servidor.
+      iniciar: () => Api.post('ajuste/automatico', {
+        'fecha': fecha,
+        'permitirIntercambio': intercambio,
+        'origen': 'app-movil',
+      }),
       // Dentro del mismo diálogo: aplica los cambios y trae el análisis final.
       alCompletar: (resultado) async {
         // El ajuste deja los cambios pendientes: la dieta solo cambia al aplicarlos.
@@ -719,19 +727,18 @@ class _VerDietaScreenState extends State<VerDietaScreen> {
         ? 'Dieta'
         : ingesta.nombre.trim();
     final nombre = '$base ajustada';
-    await Api.post('ajuste/dieta-ajustada', {
-      'fechaOriginal': fecha,
-      'nuevaFecha': nueva,
-      'nombre': nombre.length > 120 ? nombre.substring(0, 120) : nombre,
-      'permitirIntercambio': intercambio,
-    });
-    if (!mounted) return null;
     return esperarAjuste(
       context,
       tipo: TipoAjuste.dietaAjustada,
       fecha: fecha,
       satisfaccionInicial: _analisis?.satisfaccion,
       nutrientesIniciales: _analisis?.nutrientes,
+      iniciar: () => Api.post('ajuste/dieta-ajustada', {
+        'fechaOriginal': fecha,
+        'nuevaFecha': nueva,
+        'nombre': nombre.length > 120 ? nombre.substring(0, 120) : nombre,
+        'permitirIntercambio': intercambio,
+      }),
       alCompletar: (_) => _analisisFinal(nueva),
     );
   }

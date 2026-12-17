@@ -33,6 +33,10 @@ abstract final class Api {
 
   static String? token;
 
+  /// Código de esta instalación (encabezado X-Equilibra-Visitante); lo carga
+  /// Seguimiento.cargar al arrancar. Con él LogIps guarda el visitante.
+  static String? visitante;
+
   /// Para el nutricionista: id del paciente con el que se trabaja (encabezado X-Paciente-Id).
   static int? pacienteId;
 
@@ -52,6 +56,17 @@ abstract final class Api {
   static Future<dynamic> delete(String ruta, [Map<String, Object?> query = const {}]) =>
       _enviar('DELETE', ruta, query: query);
 
+  /// Encabezados comunes de toda llamada a /api/v1.
+  static Map<String, String> encabezados({
+    bool conToken = true,
+    bool conPaciente = true,
+  }) => {
+    'Accept': 'application/json',
+    'X-Equilibra-Visitante': ?visitante,
+    if (conToken && token != null) 'Authorization': 'Bearer $token',
+    if (conPaciente && pacienteId != null) 'X-Paciente-Id': '$pacienteId',
+  };
+
   static Future<dynamic> _enviar(
     String metodo,
     String ruta, {
@@ -65,11 +80,7 @@ abstract final class Api {
     final url = Uri.parse('$base/$ruta').replace(queryParameters: parametros.isEmpty ? null : parametros);
     final esCuenta = ruta == 'cuenta' || ruta.startsWith('cuenta/');
     final pedido = http.Request(metodo, url)
-      ..headers.addAll({
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-        if (pacienteId != null && !esCuenta) 'X-Paciente-Id': '$pacienteId',
-      });
+      ..headers.addAll(encabezados(conPaciente: !esCuenta));
     if (cuerpo != null) {
       // Sin escapar: el servidor no reconoce "ndCircMuñeca" si la ñ llega como ñ.
       pedido

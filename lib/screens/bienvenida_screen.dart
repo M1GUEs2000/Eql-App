@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
 import 'login_screen.dart';
 import 'registro_screen.dart';
@@ -13,6 +14,14 @@ class BienvenidaScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return PantallaSeguida(
+      'NVISIONGRAL',
+      sinSesion: true,
+      child: _contenido(context),
+    );
+  }
+
+  Widget _contenido(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Center(

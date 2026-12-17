@@ -1,3 +1,4 @@
+import '../widgets/campo_opciones.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/cambios.dart';
 import '../data/models.dart';
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
 import '../widgets/hoja_inferior.dart';
@@ -64,6 +66,7 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
   @override
   void initState() {
     super.initState();
+    Seguimiento.pantalla('NVERNUEVOGCD');
     if (_planes.isEmpty) _cargarPlanes();
   }
 
@@ -147,6 +150,7 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
         'esNueva': true,
       });
     }
+    final fecha = _modo == _Modo.plan ? fechaApi(_fecha) : widget.fecha;
     setState(() {
       _guardando = true;
       _error = null;
@@ -155,11 +159,12 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
       await llamada();
       if (!mounted) return;
       final mensajero = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
       mensajero.showSnackBar(
         SnackBar(content: Text(Api.ultimoMensaje ?? 'Plan guardado')),
       );
-      Cambios.avisar();
+      // Como al crear una dieta: la pestaña de gasto se recarga en esa fecha.
+      Cambios.avisar(fechaGasto: fecha);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.detalle);
     } finally {
@@ -227,17 +232,12 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
       etiqueta: 'Plan predefinido',
       child: _planes.isEmpty
           ? const LinearProgressIndicator()
-          : DropdownButtonFormField<String>(
-              initialValue: _codigoPlan,
-              hint: const Text('Elija el que más se parezca a su semana'),
-              isExpanded: true,
-              items: [
-                for (final p in _planes)
-                  DropdownMenuItem(
-                    value: p.valor,
-                    child: Text(p.texto, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
+          : CampoOpciones<String>(
+              valor: _codigoPlan,
+              hint: 'Elija el que más se parezca a su semana',
+              titulo: 'Plan predefinido',
+              icono: Icons.directions_run,
+              opciones: [for (final p in _planes) OpcionCampo(p.valor, p.texto)],
               onChanged: (c) => setState(() => _codigoPlan = c),
             ),
     ),
@@ -335,13 +335,15 @@ class _CamposTiempo extends StatelessWidget {
         Expanded(
           child: EqField(
             etiqueta: 'Unidad',
-            child: DropdownButtonFormField<String>(
-              initialValue: unidad,
-              items: const [
-                DropdownMenuItem(value: 'minutos', child: Text('min')),
-                DropdownMenuItem(value: 'horas', child: Text('horas')),
+            child: CampoOpciones<String>(
+              valor: unidad,
+              compacto: true,
+              titulo: 'Unidad',
+              opciones: const [
+                OpcionCampo('minutos', 'min', detalle: 'Minutos'),
+                OpcionCampo('horas', 'horas', detalle: 'Horas'),
               ],
-              onChanged: (u) => onUnidad(u!),
+              onChanged: onUnidad,
             ),
           ),
         ),

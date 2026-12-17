@@ -1,3 +1,4 @@
+import '../widgets/campo_opciones.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -42,7 +43,11 @@ class _EvaluacionesScreenState extends State<EvaluacionesScreen> {
     super.dispose();
   }
 
-  void _recargar() => _cargar(_fecha);
+  void _recargar() {
+    final fecha = Cambios.fechaEvaluacion ?? _fecha;
+    Cambios.fechaEvaluacion = null;
+    _cargar(fecha);
+  }
 
   Future<void> _cargar([String? fecha]) async {
     setState(() {
@@ -180,21 +185,22 @@ class _EvaluacionesScreenState extends State<EvaluacionesScreen> {
           if (vista.fechas.length > 1)
             EqField(
               etiqueta: 'Fecha de la evaluación',
-              child: DropdownButtonFormField<String>(
-                key: ValueKey(_fecha),
-                initialValue: vista.fechas.any((f) => f.valor == _fecha)
-                    ? _fecha
-                    : null,
-                items: [
+              child: CampoOpciones<String>(
+                valor: _fecha,
+                hint: 'Elija una evaluación',
+                titulo: 'Evaluaciones',
+                icono: Icons.event_outlined,
+                opciones: [
                   for (final f in vista.fechas)
-                    DropdownMenuItem(
-                      value: f.valor,
-                      child: Text(
-                        f.texto == f.valor ? fechaVista(f.valor) : f.texto,
-                      ),
-                    ),
+                    f.texto == f.valor
+                        ? OpcionCampo(f.valor, fechaVista(f.valor))
+                        : OpcionCampo(
+                            f.valor,
+                            f.texto,
+                            detalle: fechaVista(f.valor),
+                          ),
                 ],
-                onChanged: (f) => _cargar(f),
+                onChanged: _cargar,
               ),
             ),
           if (vista.bloqueo != null) ...[

@@ -1,3 +1,4 @@
+import 'campo_opciones.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -152,17 +153,12 @@ class _EditarItemState extends State<_EditarItem> {
                     flex: 2,
                     child: EqField(
                       etiqueta: 'Unidad',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _unidad,
-                        isExpanded: true,
-                        items: [
-                          for (final n in nombres)
-                            DropdownMenuItem(
-                              value: n,
-                              child: Text(n, overflow: TextOverflow.ellipsis),
-                            ),
-                        ],
-                        onChanged: (u) => setState(() => _unidad = u!),
+                      child: CampoOpciones<String>(
+                        valor: _unidad,
+                        compacto: true,
+                        titulo: 'Unidad',
+                        opciones: [for (final n in nombres) OpcionCampo(n, n)],
+                        onChanged: (u) => setState(() => _unidad = u),
                       ),
                     ),
                   ),

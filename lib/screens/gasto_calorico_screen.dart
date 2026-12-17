@@ -1,3 +1,4 @@
+import '../widgets/campo_opciones.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -40,7 +41,11 @@ class _GastoCaloricoScreenState extends State<GastoCaloricoScreen> {
     super.dispose();
   }
 
-  void _recargar() => _cargar(_plan?.fecha);
+  void _recargar() {
+    final fecha = Cambios.fechaGasto ?? _plan?.fecha;
+    Cambios.fechaGasto = null;
+    _cargar(fecha);
+  }
 
   Future<void> _cargar([String? fecha]) async {
     setState(() {
@@ -141,7 +146,7 @@ class _GastoCaloricoScreenState extends State<GastoCaloricoScreen> {
 
   void _crear({required bool actividad}) {
     final plan = _plan;
-    abrirHoja<void>(
+    abrirHoja<bool>(
       context,
       CrearGastoScreen(
         fecha: plan?.sinGasto ?? true ? null : plan?.fecha,
@@ -264,23 +269,20 @@ class _GastoCaloricoScreenState extends State<GastoCaloricoScreen> {
           if (plan.fechas.length > 1) ...[
             EqField(
               etiqueta: 'Plan',
-              child: DropdownButtonFormField<String>(
-                key: ValueKey(plan.fecha),
-                initialValue: plan.fechas.any((f) => f.valor == plan.fecha)
-                    ? plan.fecha
-                    : null,
-                isExpanded: true,
-                items: [
+              child: CampoOpciones<String>(
+                valor: plan.fecha,
+                hint: 'Elija un plan',
+                titulo: 'Planes de gasto calórico',
+                icono: Icons.directions_run,
+                opciones: [
                   for (final f in plan.fechas)
-                    DropdownMenuItem(
-                      value: f.valor,
-                      child: Text(
-                        '${fechaVista(f.valor)} · ${f.texto}',
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    OpcionCampo(
+                      f.valor,
+                      f.texto.trim().isEmpty ? 'Plan sin nombre' : f.texto,
+                      detalle: fechaVista(f.valor),
                     ),
                 ],
-                onChanged: (f) => _cargar(f),
+                onChanged: _cargar,
               ),
             ),
             const SizedBox(height: 12),

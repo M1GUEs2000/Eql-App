@@ -1,3 +1,4 @@
+import 'campo_opciones.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -36,10 +37,22 @@ final _ordenes = <String, _Comparador>{
 /// Buscador, pestañas, orden y resultados. Lo usan la pantalla Buscar alimentos
 /// y la hoja "Agregar" de la dieta; esta última pasa [seleccionados] para marcar.
 class BuscadorAlimentos extends StatefulWidget {
-  const BuscadorAlimentos({super.key, this.seleccionados, this.onToggle});
+  const BuscadorAlimentos({
+    super.key,
+    this.seleccionados,
+    this.onToggle,
+    this.onInfo,
+    this.nota,
+  });
 
   final Set<AlimentoBusqueda>? seleccionados;
   final ValueChanged<AlimentoBusqueda>? onToggle;
+
+  /// Botón de información al seleccionar; sin él abre la ficha sin "Agregar".
+  final ValueChanged<AlimentoBusqueda>? onInfo;
+
+  /// Texto extra de cada resultado, p. ej. la cantidad elegida.
+  final String? Function(AlimentoBusqueda)? nota;
 
   @override
   State<BuscadorAlimentos> createState() => _BuscadorAlimentosState();
@@ -159,25 +172,29 @@ class _BuscadorAlimentosState extends State<BuscadorAlimentos> {
             children: [
               Text('Ordenar por:', style: EqText.bodySm),
               const SizedBox(width: EqSpace.sm),
-              DropdownButton<String>(
-                value: _orden,
-                underline: const SizedBox.shrink(),
-                style: EqText.bodySm.copyWith(
-                  color: EqColors.primary,
-                  fontWeight: FontWeight.w600,
+              SizedBox(
+                width: 150,
+                child: CampoOpciones<String>(
+                  valor: _orden,
+                  compacto: true,
+                  titulo: 'Ordenar por',
+                  opciones: [for (final o in _ordenes.keys) OpcionCampo(o, o)],
+                  onChanged: (o) => setState(() => _orden = o),
                 ),
-                items: [
-                  for (final o in _ordenes.keys)
-                    DropdownMenuItem(value: o, child: Text(o)),
-                ],
-                onChanged: (o) => setState(() => _orden = o!),
               ),
-              const Spacer(),
-              if (_resultados != null)
-                Text(
-                  '${resultados.length} resultados',
-                  style: EqText.caption.copyWith(letterSpacing: 0),
-                ),
+              const SizedBox(width: EqSpace.sm),
+              // Con letra grande se recorta en vez de desbordar.
+              Expanded(
+                child: _resultados == null
+                    ? const SizedBox.shrink()
+                    : Text(
+                        '${resultados.length} resultados',
+                        style: EqText.caption.copyWith(letterSpacing: 0),
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+              ),
             ],
           ),
         ),
@@ -188,9 +205,13 @@ class _BuscadorAlimentosState extends State<BuscadorAlimentos> {
               ? ErrorCarga(_error!, onReintentar: _buscar)
               : _resultados == null
               ? Center(
-                  child: Text(
-                    'Escribe un alimento o plato y toca Buscar',
-                    style: EqText.bodySm,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: EqSpace.lg),
+                    child: Text(
+                      'Escribe un alimento o plato y toca Buscar',
+                      style: EqText.bodySm,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 )
               : resultados.isEmpty
@@ -221,9 +242,16 @@ class _BuscadorAlimentosState extends State<BuscadorAlimentos> {
                     return AlimentoTile(
                       alimento: a,
                       seleccionado: seleccionados.contains(a),
+                      nota: widget.nota?.call(a),
+                      infoEdita: widget.onInfo != null,
                       onTap: () => widget.onToggle?.call(a),
-                      onInfo: () =>
-                          mostrarDetalleAlimento(context, a, conAgregar: false),
+                      onInfo: widget.onInfo != null
+                          ? () => widget.onInfo!(a)
+                          : () => mostrarDetalleAlimento(
+                              context,
+                              a,
+                              conAgregar: false,
+                            ),
                     );
                   },
                 ),

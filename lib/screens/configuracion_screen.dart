@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/apariencia.dart';
+import '../data/seguimiento.dart';
 import '../data/sesion.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
@@ -423,6 +424,7 @@ class _EliminarCuentaState extends State<_EliminarCuenta> {
   Future<void> _abrirConfirmacion() async {
     final navegador = Navigator.of(context);
     final mensajero = ScaffoldMessenger.of(context);
+    Seguimiento.pantalla('NVERELIMINARCUENTA');
     final resultado = await abrirHoja<_ResultadoEliminar>(
       context,
       _HojaEliminarCuenta(aviso: _estado.aviso),

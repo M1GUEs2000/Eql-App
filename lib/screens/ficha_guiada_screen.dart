@@ -1,3 +1,4 @@
+import '../widgets/campo_opciones.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -287,6 +288,11 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
     if (mounted) setState(() => _gasto = plan);
   }
 
+  /// Crea (o regenera) la evaluación de [fecha] con los datos básicos ya
+  /// guardados y el plan de gasto de esa fecha.
+  Future<void> _crearEvaluacion(String fecha) =>
+      Api.post('evaluacion/desde-gasto', {'fecha': fecha});
+
   Future<void> _editarActividad(Actividad actividad) async {
     final fecha = _gasto?.fecha;
     if (fecha == null) return;
@@ -297,6 +303,8 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
     );
     if (guardado != true) return;
     try {
+      // La evaluación sale del plan: se regenera para que tome la actividad editada.
+      await _crearEvaluacion(fecha);
       await _cargarGasto(fecha);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.detalle);
@@ -730,6 +738,9 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
             'codigoPlan': _valores[_pasoPlan],
             'ajuGascal': 0,
           });
+          // El servidor calcula el gasto basal con los datos de la evaluación
+          // (histórico y respuestas); sin ella las kcal de las actividades salen mal.
+          await _crearEvaluacion(hoy);
           await _cargarGasto(hoy);
       }
     } on ApiError catch (e) {
@@ -1244,15 +1255,13 @@ class _FichaGuiadaScreenState extends State<FichaGuiadaScreen> {
               const SizedBox(height: EqSpace.sm),
               EqField(
                 etiqueta: 'Deporte o disciplina',
-                child: DropdownButtonFormField<String>(
-                  initialValue: _deportes.any((d) => d.valor == deporte)
-                      ? deporte
-                      : null,
-                  hint: const Text('Escoge tu deporte'),
-                  isExpanded: true,
-                  items: [
-                    for (final d in _deportes)
-                      DropdownMenuItem(value: d.valor, child: Text(d.texto)),
+                child: CampoOpciones<String>(
+                  valor: deporte,
+                  hint: 'Escoge tu deporte',
+                  titulo: 'Deporte o disciplina',
+                  icono: Icons.sports_outlined,
+                  opciones: [
+                    for (final d in _deportes) OpcionCampo(d.valor, d.texto),
                   ],
                   onChanged: (v) => _elegir(p.clave, 'Deportista;$v'),
                 ),

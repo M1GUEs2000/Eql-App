@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/analisis.dart';
 import '../data/api.dart';
 import '../data/models.dart';
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
 import '../widgets/hoja_inferior.dart';
@@ -35,6 +36,7 @@ class _ObjetivosScreenState extends State<ObjetivosScreen> {
   @override
   void initState() {
     super.initState();
+    Seguimiento.pantalla('NOBJETIVOS');
     _cargar();
   }
 

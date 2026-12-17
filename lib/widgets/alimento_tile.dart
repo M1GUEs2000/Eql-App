@@ -11,7 +11,15 @@ class AlimentoTile extends StatelessWidget {
     required this.onTap,
     this.seleccionado,
     this.onInfo,
+    this.nota,
+    this.infoEdita = false,
   });
+
+  /// El botón de [onInfo] edita (lápiz) en vez de solo mostrar la ficha.
+  final bool infoEdita;
+
+  /// Línea extra resaltada, p. ej. la cantidad elegida para agregar.
+  final String? nota;
 
   final AlimentoBusqueda alimento;
   final VoidCallback onTap;
@@ -60,15 +68,24 @@ class AlimentoTile extends StatelessWidget {
                   '${a.nombreTipo} · ${a.kcal.round()} kcal',
                   style: EqText.bodySm.copyWith(fontSize: 13),
                 ),
+                if (nota != null)
+                  Text(
+                    nota!,
+                    style: EqText.bodySm.copyWith(
+                      fontSize: 13,
+                      color: EqColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
               ],
             ),
           ),
           if (onInfo != null)
             IconButton(
               onPressed: onInfo,
-              icon: const Icon(Icons.info_outline),
+              icon: Icon(infoEdita ? Icons.edit_outlined : Icons.info_outline),
               color: EqColors.textMuted,
-              tooltip: 'Ver detalle',
+              tooltip: infoEdita ? 'Editar cantidad' : 'Ver detalle',
             ),
           if (seleccionado != null)
             Checkbox(value: marcado, onChanged: (_) => onTap())

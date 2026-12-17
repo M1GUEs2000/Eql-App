@@ -10,6 +10,12 @@ abstract final class Cambios {
   /// Fecha de la ingesta que la pestaña de dietas debe mostrar al recargarse.
   static String? fechaIngesta;
 
+  /// Fecha del plan de gasto recién creado, que la pestaña de gasto debe mostrar.
+  static String? fechaGasto;
+
+  /// Fecha de la evaluación recién creada, que la pestaña de evaluaciones debe mostrar.
+  static String? fechaEvaluacion;
+
   /// Ingesta abierta en "Mis dietas": la pestaña Buscar agrega alimentos ahí.
   static final ingestaActual = ValueNotifier<Ingesta?>(null);
 
@@ -17,8 +23,14 @@ abstract final class Cambios {
   /// aviso de dietas sin optimizar); la pestaña la vuelve a null al tomarla.
   static final optimizar = ValueNotifier<String?>(null);
 
-  static void avisar({String? fechaIngesta}) {
+  static void avisar({
+    String? fechaIngesta,
+    String? fechaGasto,
+    String? fechaEvaluacion,
+  }) {
     if (fechaIngesta != null) Cambios.fechaIngesta = fechaIngesta;
+    if (fechaGasto != null) Cambios.fechaGasto = fechaGasto;
+    if (fechaEvaluacion != null) Cambios.fechaEvaluacion = fechaEvaluacion;
     version.value++;
   }
 }

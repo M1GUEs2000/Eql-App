@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/seguimiento.dart';
 import '../data/sesion.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
@@ -81,6 +82,12 @@ class _CitasScreenState extends State<CitasScreen> {
   int _idNutricionista = 0;
   late Future<void> _inicio = _cargarInicio();
   Future<List<_Cita>>? _citasDia;
+
+  @override
+  void initState() {
+    super.initState();
+    Seguimiento.pantalla('NCITAS');
+  }
 
   bool get _esNutricionista => Sesion.perfil?.esNutricionista ?? false;
 

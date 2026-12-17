@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/models.dart';
 import '../theme/eq_tokens.dart';
+import 'campo_opciones.dart';
 import 'hoja_inferior.dart';
 
 /// Campo que muestra la dieta abierta; al tocarlo abre la hoja para elegir otra.
@@ -14,59 +15,102 @@ class CampoDieta extends StatelessWidget {
   final ValueChanged<String> onElegir;
 
   Future<void> _abrir(BuildContext context) async {
-    final fecha = await abrirHoja<String>(context, _HojaDietas(ingesta));
+    final fecha = await abrirHoja<String>(
+      context,
+      _HojaDietas(
+        dietas: ingesta.dietas,
+        actual: ingesta.fecha,
+        abierta: ingesta.vacia ? null : ingesta,
+      ),
+    );
     if (fecha != null && fecha != ingesta.fecha) onElegir(fecha);
   }
 
   @override
   Widget build(BuildContext context) {
     final nombre = ingesta.vacia ? 'Sin dieta' : _nombre(ingesta.nombre);
-    final forma = BorderRadius.circular(EqRadius.md);
-    return Semantics(
-      button: true,
-      label: 'Dieta: $nombre, ${fechaVista(ingesta.fecha)}. Cambiar dieta',
-      child: Material(
-        color: EqColors.surface,
-        borderRadius: forma,
-        child: InkWell(
-          borderRadius: forma,
-          onTap: () => _abrir(context),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(EqSpace.md, 10, 12, 10),
-            decoration: BoxDecoration(
-              borderRadius: forma,
-              border: Border.all(color: EqColors.borderLight),
-            ),
-            child: Row(
-              children: [
-                const _IconoDieta(),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nombre,
-                        style: EqText.label.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        fechaVista(ingesta.fecha),
-                        style: EqText.bodySm.copyWith(fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.unfold_more, color: EqColors.textMuted),
-              ],
-            ),
-          ),
-        ),
+    return CampoSelector(
+      icono: Icons.restaurant_menu,
+      titulo: nombre,
+      detalle: fechaVista(ingesta.fecha),
+      semantica: 'Dieta: $nombre, ${fechaVista(ingesta.fecha)}. Cambiar dieta',
+      onTap: () => _abrir(context),
+    );
+  }
+}
+
+/// Campo del plan nutricional con el mismo diseño que [CampoDieta]: al tocarlo
+/// abre la hoja para elegir un plan. Devuelve por [onElegir] el plan elegido.
+class CampoPlan extends StatelessWidget {
+  const CampoPlan({
+    super.key,
+    required this.plan,
+    required this.planes,
+    required this.onElegir,
+  });
+
+  final String? plan;
+  final List<String> planes;
+  final ValueChanged<String> onElegir;
+
+  @override
+  Widget build(BuildContext context) => CampoOpciones<String>(
+    valor: plan,
+    hint: 'Elige un plan nutricional',
+    titulo: 'Planes nutricionales',
+    icono: Icons.menu_book_outlined,
+    opciones: [for (final p in planes) OpcionCampo(p, p)],
+    onChanged: onElegir,
+  );
+}
+
+/// Campo de la dieta de partida ("Desde otra dieta") con el mismo diseño que
+/// [CampoDieta]: abre la hoja de dietas guardadas con su detalle.
+class CampoDietaPartida extends StatelessWidget {
+  const CampoDietaPartida({
+    super.key,
+    required this.dietas,
+    required this.fecha,
+    required this.onElegir,
+  });
+
+  final List<DietaGuardada> dietas;
+
+  /// Fecha de la dieta elegida; null si todavía no hay.
+  final String? fecha;
+  final ValueChanged<String> onElegir;
+
+  Future<void> _abrir(BuildContext context) async {
+    final elegida = await abrirHoja<String>(
+      context,
+      _HojaDietas(
+        dietas: dietas,
+        actual: fecha,
+        titulo: 'Dieta de partida',
+        boton: 'Partir de esta dieta',
       ),
+    );
+    if (elegida != null && elegida != fecha) onElegir(elegida);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = fecha;
+    final dieta = f == null
+        ? null
+        : dietas.where((d) => d.fecha == f).firstOrNull;
+    final guardadas = dietas.length == 1
+        ? '1 dieta guardada'
+        : '${dietas.length} dietas guardadas';
+    return CampoSelector(
+      icono: Icons.restaurant_menu,
+      titulo: dieta == null ? 'Elige una dieta guardada' : _nombre(dieta.titulo),
+      apagado: dieta == null,
+      detalle: dieta == null ? guardadas : fechaVista(dieta.fecha),
+      semantica: dieta == null
+          ? 'Dieta de partida: ninguna. Elegir dieta'
+          : 'Dieta de partida: ${_nombre(dieta.titulo)}, ${fechaVista(dieta.fecha)}. Cambiar dieta',
+      onTap: () => _abrir(context),
     );
   }
 }
@@ -74,50 +118,43 @@ class CampoDieta extends StatelessWidget {
 String _nombre(String titulo) =>
     titulo.trim().isEmpty ? 'Dieta sin nombre' : titulo.trim();
 
-class _IconoDieta extends StatelessWidget {
-  const _IconoDieta({this.activo = false});
-
-  final bool activo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: activo
-            ? EqColors.primary
-            : EqColors.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(EqRadius.md),
-      ),
-      child: Icon(
-        Icons.restaurant_menu,
-        size: 20,
-        color: activo ? Colors.white : EqColors.primary,
-      ),
-    );
-  }
-}
-
 /// Hoja con todas las dietas guardadas. Tocar una la despliega con sus datos
-/// (fecha, alimentos, kcal); el botón del pie la abre.
+/// (fecha, alimentos, kcal); el botón del pie la confirma. Sirve para cambiar
+/// la dieta abierta ([abierta]) y para elegir la dieta de partida.
 class _HojaDietas extends StatefulWidget {
-  const _HojaDietas(this.actual);
+  const _HojaDietas({
+    required this.dietas,
+    required this.actual,
+    this.abierta,
+    this.titulo = 'Mis dietas',
+    this.boton,
+  });
 
-  final Ingesta actual;
+  final List<DietaGuardada> dietas;
+
+  /// Fecha ya elegida (la abierta, o la dieta de partida); null si ninguna.
+  final String? actual;
+
+  /// La ingesta abierta en pantalla: su detalle no se vuelve a pedir y lleva
+  /// la etiqueta "Abierta".
+  final Ingesta? abierta;
+  final String titulo;
+
+  /// Texto del botón; null usa el de "Mis dietas".
+  final String? boton;
 
   @override
   State<_HojaDietas> createState() => _HojaDietasState();
 }
 
 class _HojaDietasState extends State<_HojaDietas> {
-  late final List<DietaGuardada> _dietas = [...widget.actual.dietas]
+  late final List<DietaGuardada> _dietas = [...widget.dietas]
     ..sort((a, b) => b.fecha.compareTo(a.fecha));
-  late String _elegida = widget.actual.fecha;
+  late String? _elegida = widget.actual;
 
-  /// Detalle ya pedido por fecha; la actual viene de la pantalla.
+  /// Detalle ya pedido por fecha; el de la abierta viene de la pantalla.
   late final Map<String, Future<Ingesta>> _detalles = {
-    if (!widget.actual.vacia) widget.actual.fecha: Future.value(widget.actual),
+    if (widget.abierta case final a?) a.fecha: Future.value(a),
   };
 
   Future<Ingesta> _detalle(String fecha) => _detalles.putIfAbsent(
@@ -128,16 +165,22 @@ class _HojaDietasState extends State<_HojaDietas> {
 
   @override
   Widget build(BuildContext context) {
-    final cambia = _elegida != widget.actual.fecha;
+    final elegida = _elegida;
+    final cambia = elegida != null && elegida != widget.actual;
+    final boton = widget.boton;
     return HojaInferior(
-      titulo: 'Mis dietas',
+      titulo: widget.titulo,
       subtitulo: _dietas.length == 1
           ? '1 dieta guardada'
           : '${_dietas.length} dietas guardadas',
       pie: FilledButton.icon(
-        onPressed: cambia ? () => Navigator.of(context).pop(_elegida) : null,
+        onPressed: cambia ? () => Navigator.of(context).pop(elegida) : null,
         icon: const Icon(Icons.check),
-        label: Text(cambia ? 'Ver esta dieta' : 'Ya estás viendo esta dieta'),
+        label: Text(
+          boton != null
+              ? (elegida == null ? 'Elige una dieta' : boton)
+              : (cambia ? 'Ver esta dieta' : 'Ya estás viendo esta dieta'),
+        ),
       ),
       child: ListView.separated(
         padding: const EdgeInsets.all(EqSpace.md),
@@ -145,12 +188,14 @@ class _HojaDietasState extends State<_HojaDietas> {
         separatorBuilder: (_, _) => const SizedBox(height: EqSpace.sm),
         itemBuilder: (_, i) {
           final d = _dietas[i];
-          final elegida = d.fecha == _elegida;
+          final esElegida = d.fecha == elegida;
           return _TarjetaDieta(
             dieta: d,
-            elegida: elegida,
-            actual: d.fecha == widget.actual.fecha,
-            detalle: elegida ? _detalle(d.fecha) : null,
+            elegida: esElegida,
+            chip: d.fecha != widget.actual
+                ? null
+                : (widget.abierta != null ? 'Abierta' : 'Actual'),
+            detalle: esElegida ? _detalle(d.fecha) : null,
             onTap: () => setState(() => _elegida = d.fecha),
           );
         },
@@ -163,116 +208,25 @@ class _TarjetaDieta extends StatelessWidget {
   const _TarjetaDieta({
     required this.dieta,
     required this.elegida,
-    required this.actual,
+    required this.chip,
     required this.detalle,
     required this.onTap,
   });
 
   final DietaGuardada dieta;
   final bool elegida;
-  final bool actual;
+  final String? chip;
   final Future<Ingesta>? detalle;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final forma = BorderRadius.circular(EqRadius.lg);
-    return Semantics(
-      selected: elegida,
-      button: true,
-      child: Material(
-        color: elegida
-            ? EqColors.primary.withValues(alpha: 0.06)
-            : EqColors.surface,
-        borderRadius: forma,
-        child: InkWell(
-          borderRadius: forma,
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: forma,
-              border: Border.all(
-                color: elegida ? EqColors.primary : EqColors.borderLight,
-                width: elegida ? 1.5 : 1,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    _IconoDieta(activo: elegida),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _nombre(dieta.titulo),
-                        style: EqText.label.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (actual) ...[
-                      const SizedBox(width: EqSpace.sm),
-                      const _Chip('Abierta'),
-                    ],
-                    SizedBox(
-                      width: 40,
-                      child: Icon(
-                        elegida
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        color: elegida ? EqColors.primary : EqColors.textFaint,
-                        size: 20,
-                      ),
-                    ),
-                  ],
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: detalle == null
-                      ? const SizedBox(width: double.infinity)
-                      : _Detalle(dieta.fecha, detalle!),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.texto);
-
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: EqColors.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        texto,
-        style: EqText.caption.copyWith(
-          color: EqColors.primary,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => TarjetaOpcion(
+    titulo: _nombre(dieta.titulo),
+    elegida: elegida,
+    chip: chip,
+    onTap: onTap,
+    detalle: detalle == null ? null : _Detalle(dieta.fecha, detalle!),
+  );
 }
 
 /// Datos de la dieta desplegada: fecha, alimentos, comidas con alimentos y kcal.

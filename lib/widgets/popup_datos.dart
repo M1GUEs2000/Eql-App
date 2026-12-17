@@ -1,3 +1,4 @@
+import 'campo_opciones.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -18,6 +19,8 @@ enum FichaDatos {
   final String ruta;
 }
 
+/// Sin aviso de seguimiento: el GET datos-paciente/... ya registra en el
+/// servidor NDATOSBASICOS, NDATOSCLINICOS o NDATOSLABORATORIO.
 Future<void> editarDatos(BuildContext context, FichaDatos ficha) =>
     abrirHoja<void>(context, _HojaDatos(ficha));
 
@@ -473,30 +476,29 @@ class _Actividad extends StatelessWidget {
       children: [
         EqField(
           etiqueta: 'Nivel de actividad',
-          child: DropdownButtonFormField<String>(
-            initialValue: nivelesActividad.containsKey(nivel) ? nivel : null,
-            hint: const Text('Escoja su nivel de actividad'),
-            isExpanded: true,
-            items: [
+          child: CampoOpciones<String>(
+            valor: nivel,
+            hint: 'Escoja su nivel de actividad',
+            titulo: 'Nivel de actividad',
+            icono: Icons.directions_walk,
+            opciones: [
               for (final a in nivelesActividad.entries)
-                DropdownMenuItem(value: a.key, child: Text(a.value)),
+                OpcionCampo(a.key, a.value),
             ],
-            onChanged: (v) => onCambio(v!),
+            onChanged: onCambio,
           ),
         ),
         if (nivel == 'Deportista' && deportes.isNotEmpty) ...[
           const SizedBox(height: 12),
           EqField(
             etiqueta: 'Deporte o disciplina',
-            child: DropdownButtonFormField<String>(
-              initialValue: deportes.any((d) => d.valor == deporte)
-                  ? deporte
-                  : null,
-              hint: const Text('Escoja el deporte'),
-              isExpanded: true,
-              items: [
-                for (final d in deportes)
-                  DropdownMenuItem(value: d.valor, child: Text(d.texto)),
+            child: CampoOpciones<String>(
+              valor: deporte,
+              hint: 'Escoja el deporte',
+              titulo: 'Deporte o disciplina',
+              icono: Icons.sports_outlined,
+              opciones: [
+                for (final d in deportes) OpcionCampo(d.valor, d.texto),
               ],
               onChanged: (v) => onCambio('Deportista;$v'),
             ),

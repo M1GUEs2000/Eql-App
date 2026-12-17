@@ -34,9 +34,19 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Abre la hoja "Nuevo cálculo de gasto"; al guardar avisa con [Cambios].
-void crearGasto(BuildContext context, List<Opcion> planes) =>
-    abrirHoja<void>(context, CrearGastoScreen(planes: planes));
+/// Abre la hoja "Nuevo cálculo de gasto"; si se guarda lleva a "Gasto calórico"
+/// (pestaña 3), que ya se recarga en la fecha del plan nuevo.
+Future<void> crearGasto(
+  BuildContext context,
+  List<Opcion> planes,
+  ValueChanged<int> irA,
+) async {
+  final creado = await abrirHoja<bool>(
+    context,
+    CrearGastoScreen(planes: planes),
+  );
+  if (creado == true) irA(3);
+}
 
 /// Abre la hoja "Nueva ingesta"; si se crea la dieta lleva a "Mis dietas"
 /// (pestaña 1), que ya la muestra para empezar a poner alimentos.
@@ -182,6 +192,9 @@ class _BienvenidaState extends State<_Bienvenida> {
     // cargó se deja "Ver mis dietas" para no dejar al usuario sin acceso.
     final tieneDietas = _fallo || (dieta?.dietas.isNotEmpty ?? false);
     final tieneGasto = _tieneGasto;
+    // Primera carga: hasta saber si hay dietas y gasto no se muestran las
+    // opciones, que si no ofrecen "Crea tu primera dieta" por un instante.
+    final cargando = !_fallo && (dieta == null || tieneGasto == null);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         EqSpace.md,
@@ -199,8 +212,10 @@ class _BienvenidaState extends State<_Bienvenida> {
             style: EqText.h1.copyWith(fontSize: 28),
           ),
           const SizedBox(height: EqSpace.md),
+          if (cargando)
+            const SizedBox(height: 240, child: Cargando())
           // Si el resumen no carga, el inicio sigue sirviendo sin él.
-          if (_fallo)
+          else if (_fallo)
             const SizedBox.shrink()
           else if (dieta == null)
             const SizedBox(height: 120, child: Cargando())
@@ -224,53 +239,58 @@ class _BienvenidaState extends State<_Bienvenida> {
             ),
             if (dieta.dietas.length > 1) _Posicion(dieta),
           ],
-          const SizedBox(height: EqSpace.xl),
-          Text('¿Qué quieres hacer?', style: EqText.h3),
-          const SizedBox(height: EqSpace.md),
-          if (tieneDietas) ...[
+          if (!cargando) ...[
+            const SizedBox(height: EqSpace.xl),
+            Text('¿Qué quieres hacer?', style: EqText.h3),
+            const SizedBox(height: EqSpace.md),
+            if (tieneDietas) ...[
+              OpcionCard(
+                icono: Icons.restaurant_menu,
+                titulo: 'Ver mis dietas',
+                descripcion:
+                    'Consulta las dietas que has guardado anteriormente',
+                onTap: () => widget.onIrAPestana(1),
+              ),
+              const SizedBox(height: 12),
+            ],
             OpcionCard(
-              icono: Icons.restaurant_menu,
-              titulo: 'Ver mis dietas',
-              descripcion: 'Consulta las dietas que has guardado anteriormente',
-              onTap: () => widget.onIrAPestana(1),
+              icono: Icons.edit_calendar_outlined,
+              titulo: tieneDietas
+                  ? 'Crear nueva dieta'
+                  : 'Crea tu primera dieta',
+              descripcion: tieneDietas
+                  ? 'Empieza una nueva planificación nutricional desde cero'
+                  : 'Con una nueva planificación nutricional o desde cero',
+              onTap: () => crearDieta(context, widget.onIrAPestana),
             ),
             const SizedBox(height: 12),
+            if (tieneGasto == true) ...[
+              OpcionCard(
+                icono: Icons.local_fire_department_outlined,
+                titulo: 'Ver mi gasto calórico',
+                descripcion:
+                    'Revisa tu balance energético y el cálculo de calorías',
+                onTap: () => widget.onIrAPestana(3),
+              ),
+              const SizedBox(height: 12),
+            ] else if (tieneGasto == false) ...[
+              OpcionCard(
+                icono: Icons.local_fire_department_outlined,
+                titulo: 'Crea tu primer gasto calórico',
+                descripcion:
+                    'Sirve para que Equilibra sea más preciso en tus '
+                    'optimizaciones',
+                onTap: () => crearGasto(context, _planes, widget.onIrAPestana),
+              ),
+              const SizedBox(height: 12),
+            ],
+            OpcionCard(
+              icono: Icons.search,
+              titulo: 'Buscar alimentos',
+              descripcion: 'Explora y añade alimentos o platos a tus dietas',
+              onTap: () => widget.onIrAPestana(2),
+            ),
           ],
-          OpcionCard(
-            icono: Icons.edit_calendar_outlined,
-            titulo: tieneDietas ? 'Crear nueva dieta' : 'Crea tu primera dieta',
-            descripcion: tieneDietas
-                ? 'Empieza una nueva planificación nutricional desde cero'
-                : 'Con una nueva planificación nutricional o desde cero',
-            onTap: () => crearDieta(context, widget.onIrAPestana),
-          ),
-          const SizedBox(height: 12),
-          if (tieneGasto == true) ...[
-            OpcionCard(
-              icono: Icons.local_fire_department_outlined,
-              titulo: 'Ver mi gasto calórico',
-              descripcion:
-                  'Revisa tu balance energético y el cálculo de calorías',
-              onTap: () => widget.onIrAPestana(3),
-            ),
-            const SizedBox(height: 12),
-          ] else if (tieneGasto == false) ...[
-            OpcionCard(
-              icono: Icons.local_fire_department_outlined,
-              titulo: 'Crea tu primer gasto calórico',
-              descripcion:
-                  'Sirve para que Equilibra sea más preciso en tus '
-                  'optimizaciones',
-              onTap: () => crearGasto(context, _planes),
-            ),
-            const SizedBox(height: 12),
-          ],
-          OpcionCard(
-            icono: Icons.search,
-            titulo: 'Buscar alimentos',
-            descripcion: 'Explora y añade alimentos o platos a tus dietas',
-            onTap: () => widget.onIrAPestana(2),
-          ),
         ],
       ),
     );

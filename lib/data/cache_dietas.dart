@@ -28,7 +28,12 @@ abstract final class CacheDietas {
       _analisis,
       i.fecha,
       () async => AnalisisNutricional.desdeJson(
-        await Api.get('analisis', {'fecha': i.fecha, 'tipo': 'DIA-COMPLETO'})
+        await Api.get('analisis', {
+              'fecha': i.fecha,
+              'tipo': 'DIA-COMPLETO',
+              // Pedido interno: la vista la avisa verAnalisis al abrir la hoja.
+              'seguimiento': false,
+            })
             as Json,
       ),
     );

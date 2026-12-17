@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/cambios.dart';
 import '../data/models.dart';
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
 import '../widgets/fecha_libre.dart';
 import '../widgets/hoja_inferior.dart';
 import '../widgets/progreso_ajuste.dart';
+import '../widgets/selector_dieta.dart';
 
 enum _Modo { plan, ajustada }
 
@@ -38,6 +40,7 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
   @override
   void initState() {
     super.initState();
+    Seguimiento.pantalla('NVERNUEVADIETA');
     _cargarPlanes();
   }
 
@@ -108,17 +111,16 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
           'fecha': fecha,
         });
       } else {
-        await Api.post('ajuste/dieta-ajustada', {
-          'fechaOriginal': _origen,
-          'nuevaFecha': fecha,
-          'nombre': nombre,
-          'permitirIntercambio': _intercambio,
-        });
-        if (!mounted) return;
         await esperarAjuste(
           context,
           tipo: TipoAjuste.dietaAjustada,
           fecha: _origen!,
+          iniciar: () => Api.post('ajuste/dieta-ajustada', {
+            'fechaOriginal': _origen,
+            'nuevaFecha': fecha,
+            'nombre': nombre,
+            'permitirIntercambio': _intercambio,
+          }),
         );
       }
       if (!mounted) return;
@@ -196,20 +198,10 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
             const SizedBox(height: EqSpace.md),
             EqField(
               etiqueta: 'Dieta de partida',
-              child: DropdownButtonFormField<String>(
-                initialValue: _origen,
-                hint: const Text('Elija una dieta guardada'),
-                isExpanded: true,
-                // El menú abierto ocupa a lo sumo media pantalla.
-                menuMaxHeight: MediaQuery.sizeOf(context).height / 2,
-                items: [
-                  for (final d in _dietas)
-                    DropdownMenuItem(
-                      value: d.fecha,
-                      child: Text(d.etiqueta, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (f) => setState(() => _origen = f),
+              child: CampoDietaPartida(
+                dietas: _dietas,
+                fecha: _origen,
+                onElegir: (f) => setState(() => _origen = f),
               ),
             ),
             SwitchListTile(
@@ -221,7 +213,7 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
                 style: EqText.bodySm.copyWith(color: EqColors.onSurface),
               ),
               subtitle: Text(
-                'Si no, solo se ajustan las cantidades',
+                'Si hace falta, cambia algún alimento por otro equivalente. Si no, solo ajusta las cantidades.',
                 style: EqText.caption.copyWith(letterSpacing: 0),
               ),
             ),
@@ -241,8 +233,8 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
     );
   }
 
-  /// Desplegable de planes nutricionales, igual que el de "Dieta de partida":
-  /// cerrado ocupa una sola línea.
+  /// Plan nutricional con el mismo selector que "Mis dietas": un campo que
+  /// abre la hoja de planes.
   Widget _listaPlanes() {
     final planes = _planes;
     final error = _errorPlanes;
@@ -255,23 +247,7 @@ class _CrearDietaScreenState extends State<CrearDietaScreen> {
     if (planes == null) return const SizedBox(height: 80, child: Cargando());
     return EqField(
       etiqueta: 'Plan nutricional',
-      child: DropdownButtonFormField<String>(
-        initialValue: _plan,
-        hint: const Text('Elija un plan nutricional'),
-        isExpanded: true,
-        // El menú abierto ocupa a lo sumo media pantalla.
-        menuMaxHeight: MediaQuery.sizeOf(context).height / 2,
-        items: [
-          for (final p in planes)
-            DropdownMenuItem(
-              value: p,
-              child: Text(p, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: (p) {
-          if (p != null) _elegirPlan(p);
-        },
-      ),
+      child: CampoPlan(plan: _plan, planes: planes, onElegir: _elegirPlan),
     );
   }
 }

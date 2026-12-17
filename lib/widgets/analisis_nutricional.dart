@@ -5,19 +5,24 @@ import 'package:flutter/material.dart';
 import '../data/analisis.dart';
 import '../data/api.dart';
 import '../data/models.dart';
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
+import 'campo_opciones.dart';
 import 'eq_basicos.dart';
 import 'hoja_inferior.dart';
 
 /// Abre el análisis nutricional (GET analisis) de [dieta] en una hoja inferior.
 /// [objetivos] aporta índice glucémico, costo y agua cuando el servidor los calcula.
+/// Es el único aviso de [idPagina]: los GET analisis van con seguimiento=false.
 Future<void> verAnalisis(
   BuildContext context,
   String dieta,
   AnalisisNutricional analisis, {
   ObjetivosDia? objetivos,
   String titulo = 'Análisis nutricional',
+  String idPagina = 'NANALISIS',
 }) {
+  Seguimiento.pantalla(idPagina, detalle: dieta);
   return abrirHoja<void>(
     context,
     HojaInferior(
@@ -521,32 +526,31 @@ class _BotonOrden extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerRight,
-      child: PopupMenuButton<_Orden>(
-        tooltip: 'Ordenar nutrientes',
-        onSelected: onElegir,
-        itemBuilder: (_) => [
-          for (final o in _Orden.values)
-            PopupMenuItem(
-              value: o,
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 28,
-                    child: o == orden
-                        ? Icon(
-                            ascendente
-                                ? Icons.arrow_upward
-                                : Icons.arrow_downward,
-                            size: 18,
-                            color: EqColors.primary,
-                          )
-                        : null,
-                  ),
-                  Text(o.etiqueta),
-                ],
-              ),
-            ),
-        ],
+      // Misma hoja de tarjetas que los demás selectores; elegir el orden
+      // actual invierte la dirección.
+      child: InkWell(
+        borderRadius: BorderRadius.circular(EqRadius.md),
+        onTap: () async {
+          final o = await abrirHojaOpciones<_Orden>(
+            context,
+            titulo: 'Ordenar nutrientes',
+            valor: orden,
+            icono: Icons.sort,
+            opciones: [
+              for (final o in _Orden.values)
+                OpcionCampo(
+                  o,
+                  o.etiqueta,
+                  detalle: o != orden
+                      ? null
+                      : ascendente
+                      ? 'Ascendente · toca para invertir'
+                      : 'Descendente · toca para invertir',
+                ),
+            ],
+          );
+          if (o != null) onElegir(o.valor);
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: EqSpace.sm,

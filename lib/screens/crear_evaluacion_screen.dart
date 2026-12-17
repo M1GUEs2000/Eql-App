@@ -1,8 +1,10 @@
+import '../widgets/campo_opciones.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/cambios.dart';
 import '../data/models.dart';
+import '../data/seguimiento.dart';
 import '../theme/eq_tokens.dart';
 import '../widgets/eq_basicos.dart';
 import '../widgets/hoja_inferior.dart';
@@ -28,6 +30,7 @@ class _CrearEvaluacionScreenState extends State<CrearEvaluacionScreen> {
   @override
   void initState() {
     super.initState();
+    Seguimiento.pantalla('NPREVIEWEVALUACION');
     _cargarPlanes();
   }
 
@@ -85,7 +88,8 @@ class _CrearEvaluacionScreenState extends State<CrearEvaluacionScreen> {
       mensajero.showSnackBar(
         SnackBar(content: Text(Api.ultimoMensaje ?? 'Evaluación guardada')),
       );
-      Cambios.avisar();
+      // La evaluación queda con la fecha del gasto: la pestaña abre esa.
+      Cambios.avisar(fechaEvaluacion: _fecha);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.detalle);
     } finally {
@@ -120,20 +124,20 @@ class _CrearEvaluacionScreenState extends State<CrearEvaluacionScreen> {
                 else ...[
                   EqField(
                     etiqueta: 'Plan de gasto calórico',
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _fecha,
-                      isExpanded: true,
-                      items: [
+                    child: CampoOpciones<String>(
+                      valor: _fecha,
+                      hint: 'Elija un plan de gasto calórico',
+                      titulo: 'Plan de gasto calórico',
+                      icono: Icons.local_fire_department_outlined,
+                      opciones: [
                         for (final p in planes)
-                          DropdownMenuItem(
-                            value: p.valor,
-                            child: Text(
-                              '${fechaVista(p.valor)} · ${p.texto}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          OpcionCampo(
+                            p.valor,
+                            p.texto.trim().isEmpty ? 'Plan sin nombre' : p.texto,
+                            detalle: fechaVista(p.valor),
                           ),
                       ],
-                      onChanged: (f) => _elegir(f!),
+                      onChanged: _elegir,
                     ),
                   ),
                   const SizedBox(height: EqSpace.md),
@@ -188,14 +192,18 @@ class _Previa extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Text(
-                  nombre,
-                  style: EqText.bodySm.copyWith(color: EqColors.onSurface),
+                // El nombre se parte en dos líneas antes que tapar el valor.
+                Expanded(
+                  child: Text(
+                    nombre,
+                    style: EqText.bodySm.copyWith(color: EqColors.onSurface),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: EqSpace.sm),
                 Text(
                   valor,
                   style: EqText.label.copyWith(fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.end,
                 ),
               ],
             ),
